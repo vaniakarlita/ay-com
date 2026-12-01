@@ -7,11 +7,15 @@ import (
 	"os"
 
 	"github.com/joho/godotenv"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/vaniakarlita/ay-com/backend/thread-service/communitypb"
 	"github.com/vaniakarlita/ay-com/backend/thread-service/internal/config"
 	"github.com/vaniakarlita/ay-com/backend/thread-service/internal/db"
 	"github.com/vaniakarlita/ay-com/backend/thread-service/internal/logger"
+	"github.com/vaniakarlita/ay-com/backend/thread-service/internal/notifier"
 	"github.com/vaniakarlita/ay-com/backend/thread-service/internal/repository"
 	"github.com/vaniakarlita/ay-com/backend/thread-service/internal/service"
 	"github.com/vaniakarlita/ay-com/backend/thread-service/threadpb"
@@ -44,8 +48,33 @@ func main() {
 		os.Exit(1)
 	}
 
+	var rdb *redis.Client
+	if cfg.RedisAddr != "" {
+		rdb = redis.NewClient(&redis.Options{Addr: cfg.RedisAddr})
+		if err := rdb.Ping(ctx).Err(); err != nil {
+			log.Warn("redis ping failed, continuing without cache", "error", err)
+		} else {
+			log.Info("connected to redis")
+		}
+	}
+
+	commConn, err := grpc.NewClient(cfg.CommunityAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		log.Warn("failed to connect to community-service", "error", err)
+	} else {
+		defer commConn.Close()
+	}
+	var commClient communitypb.CommunityServiceClient
+	if commConn != nil {
+		commClient = communitypb.NewCommunityServiceClient(commConn)
+	}
+
 	repo := repository.NewThreadRepository(pool)
-	threadSvc := service.NewThreadService(repo, log)
+	notifPub := notifier.NewPublisher(cfg.RabbitURL, log)
+	threadSvc := service.NewThreadService(repo, rdb, log, notifPub)
+	if commClient != nil {
+		threadSvc.SetCommunityClient(commClient)
+	}
 
 	server := grpc.NewServer()
 	threadpb.RegisterThreadServiceServer(server, threadSvc)

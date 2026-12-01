@@ -12,6 +12,9 @@ service ThreadService {
   rpc ListFollowingFeed(ListFollowingFeedRequest) returns (ListFeedResponse);
   rpc DeleteThread(DeleteThreadRequest) returns (DeleteThreadResponse);
   rpc GetCategories(GetCategoriesRequest) returns (GetCategoriesResponse);
+  rpc CreateCategory(CreateCategoryRequest) returns (CategoryResponse);
+  rpc UpdateCategory(UpdateCategoryRequest) returns (CategoryResponse);
+  rpc DeleteCategory(DeleteCategoryRequest) returns (CategoryResponse);
 
   rpc LikeThread(InteractionRequest) returns (InteractionResponse);
   rpc UnlikeThread(InteractionRequest) returns (InteractionResponse);
@@ -27,6 +30,32 @@ service ThreadService {
   rpc TogglePin(TogglePinRequest) returns (TogglePinResponse);
   rpc PinThread(PinThreadRequest) returns (TogglePinResponse);
   rpc UnpinThread(PinThreadRequest) returns (TogglePinResponse);
+  rpc GetTrendingHashtags(GetTrendingHashtagsRequest) returns (GetTrendingHashtagsResponse);
+  rpc SearchThreads(SearchThreadsRequest) returns (ListFeedResponse);
+  rpc VotePoll(VotePollRequest) returns (VotePollResponse);
+}
+
+message TrendingHashtag {
+  string hashtag = 1;
+  int64 count = 2;
+}
+
+message GetTrendingHashtagsRequest {
+  int32 limit = 1;
+}
+
+message GetTrendingHashtagsResponse {
+  repeated TrendingHashtag trends = 1;
+}
+
+message SearchThreadsRequest {
+  string query = 1;
+  string hashtag = 2;
+  string category = 3;
+  string sort = 4;
+  string viewer_user_id = 5;
+  int32 limit = 6;
+  string cursor = 7;
 }
 
 message ThreadAuthor {
@@ -63,6 +92,41 @@ message Thread {
   string parent_id = 23;
   bool is_pinned = 24;
   string pinned_at = 25;
+  repeated MediaItem media = 26;
+  Poll poll = 27;
+}
+
+message MediaItem {
+  string id = 1;
+  string url = 2;
+  string media_type = 3;
+  int32 position = 4;
+}
+
+message MediaInput {
+  string url = 1;
+  string media_type = 2;
+}
+
+message PollOption {
+  string id = 1;
+  string text = 2;
+  int32 vote_count = 3;
+  double percentage = 4;
+}
+
+message Poll {
+  string id = 1;
+  repeated PollOption options = 2;
+  int32 total_votes = 3;
+  string expires_at = 4;
+  bool is_expired = 5;
+  string voted_option_id = 6;
+}
+
+message PollInput {
+  repeated string options = 1;
+  int32 duration_minutes = 2;
 }
 
 message CreateThreadRequest {
@@ -78,6 +142,8 @@ message CreateThreadRequest {
   string scheduled_at = 10;
   bool is_ad = 11;
   string parent_id = 12;
+  repeated MediaInput media = 13;
+  PollInput poll = 14;
 }
 
 message CreateThreadResponse {
@@ -197,4 +263,33 @@ message TogglePinResponse {
   bool success = 1;
   bool is_pinned = 2;
   string message = 3;
+}
+
+message CreateCategoryRequest {
+  string name = 1;
+}
+
+message UpdateCategoryRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message DeleteCategoryRequest {
+  string id = 1;
+}
+
+message CategoryResponse {
+  bool success = 1;
+  string message = 2;
+  Category category = 3;
+}
+
+message VotePollRequest {
+  string thread_id = 1;
+  string user_id = 2;
+  string option_id = 3;
+}
+
+message VotePollResponse {
+  Poll poll = 1;
 }

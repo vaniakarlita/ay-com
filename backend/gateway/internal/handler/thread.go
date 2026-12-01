@@ -33,13 +33,25 @@ func NewThreadHandler(
 	}
 }
 
+type mediaPayload struct {
+	URL       string `json:"url"`
+	MediaType string `json:"mediaType"`
+}
+
+type pollPayload struct {
+	Options         []string `json:"options"`
+	DurationMinutes int32    `json:"durationMinutes"`
+}
+
 type createThreadPayload struct {
-	Content         string   `json:"content"`
-	ReplyPermission string   `json:"replyPermission"`
-	Categories      []string `json:"categories"`
-	CommunityID     string   `json:"communityId"`
-	ScheduledAt     string   `json:"scheduledAt"`
-	ParentID        string   `json:"parentId"`
+	Content         string         `json:"content"`
+	ReplyPermission string         `json:"replyPermission"`
+	Categories      []string       `json:"categories"`
+	CommunityID     string         `json:"communityId"`
+	ScheduledAt     string         `json:"scheduledAt"`
+	ParentID        string         `json:"parentId"`
+	Media           []mediaPayload `json:"media"`
+	Poll            *pollPayload   `json:"poll"`
 }
 
 func (h *ThreadHandler) Routes(mux *http.ServeMux, auth func(http.Handler) http.Handler) {
@@ -64,6 +76,7 @@ func (h *ThreadHandler) Routes(mux *http.ServeMux, auth func(http.Handler) http.
 	mux.Handle("PUT /api/threads/{id}/pin", auth(http.HandlerFunc(h.PinThread)))
 	mux.Handle("DELETE /api/threads/{id}/pin", auth(http.HandlerFunc(h.UnpinThread)))
 	mux.Handle("POST /api/threads/{id}/pin", auth(http.HandlerFunc(h.TogglePin)))
+	mux.Handle("POST /api/threads/{id}/poll/vote", auth(http.HandlerFunc(h.VotePoll)))
 }
 
 func (h *ThreadHandler) CreateThread(w http.ResponseWriter, r *http.Request) {
@@ -96,6 +109,24 @@ func (h *ThreadHandler) CreateThread(w http.ResponseWriter, r *http.Request) {
 		authorAvatar = prof.ProfilePictureUrl
 	}
 
+	var pbMedia []*threadpb.MediaInput
+	for _, m := range body.Media {
+		if m.URL != "" {
+			pbMedia = append(pbMedia, &threadpb.MediaInput{
+				Url:       m.URL,
+				MediaType: m.MediaType,
+			})
+		}
+	}
+
+	var pbPoll *threadpb.PollInput
+	if body.Poll != nil && len(body.Poll.Options) > 0 {
+		pbPoll = &threadpb.PollInput{
+			Options:         body.Poll.Options,
+			DurationMinutes: body.Poll.DurationMinutes,
+		}
+	}
+
 	res, err := h.threadClient.CreateThread(ctx, &threadpb.CreateThreadRequest{
 		UserId:           userID,
 		AuthorName:       authorName,
@@ -108,6 +139,8 @@ func (h *ThreadHandler) CreateThread(w http.ResponseWriter, r *http.Request) {
 		CommunityId:      body.CommunityID,
 		ScheduledAt:      body.ScheduledAt,
 		ParentId:         body.ParentID,
+		Media:            pbMedia,
+		Poll:             pbPoll,
 	})
 	if err != nil {
 		h.log.Error("failed to create thread", "error", err)
@@ -115,7 +148,7 @@ func (h *ThreadHandler) CreateThread(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, res.Thread)
+	writeJSON(w, http.StatusCreated, ThreadToMap(res.Thread))
 }
 
 func (h *ThreadHandler) ListFeed(w http.ResponseWriter, r *http.Request) {
@@ -160,8 +193,10 @@ func (h *ThreadHandler) ListFeed(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		h.hydrateAuthors(ctx, res.Threads)
+
 		writeJSON(w, http.StatusOK, map[string]any{
-			"threads":    res.Threads,
+			"threads":    ThreadsToSlice(res.Threads),
 			"nextCursor": res.NextCursor,
 			"hasMore":    res.HasMore,
 		})
@@ -194,8 +229,10 @@ func (h *ThreadHandler) ListFeed(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	h.hydrateAuthors(ctx, filteredThreads)
+
 	writeJSON(w, http.StatusOK, map[string]any{
-		"threads":    filteredThreads,
+		"threads":    ThreadsToSlice(filteredThreads),
 		"nextCursor": res.NextCursor,
 		"hasMore":    res.HasMore,
 	})
@@ -258,7 +295,7 @@ func (h *ThreadHandler) LikeThread(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to like thread"})
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, InteractionToMap(res))
 }
 
 func (h *ThreadHandler) UnlikeThread(w http.ResponseWriter, r *http.Request) {
@@ -277,7 +314,7 @@ func (h *ThreadHandler) UnlikeThread(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to unlike thread"})
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, InteractionToMap(res))
 }
 
 func (h *ThreadHandler) RepostThread(w http.ResponseWriter, r *http.Request) {
@@ -296,7 +333,7 @@ func (h *ThreadHandler) RepostThread(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to repost thread"})
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, InteractionToMap(res))
 }
 
 func (h *ThreadHandler) UnrepostThread(w http.ResponseWriter, r *http.Request) {
@@ -315,7 +352,7 @@ func (h *ThreadHandler) UnrepostThread(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to unrepost thread"})
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, InteractionToMap(res))
 }
 
 func (h *ThreadHandler) BookmarkThread(w http.ResponseWriter, r *http.Request) {
@@ -334,7 +371,7 @@ func (h *ThreadHandler) BookmarkThread(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to bookmark thread"})
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, InteractionToMap(res))
 }
 
 func (h *ThreadHandler) UnbookmarkThread(w http.ResponseWriter, r *http.Request) {
@@ -353,7 +390,7 @@ func (h *ThreadHandler) UnbookmarkThread(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to unbookmark thread"})
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, InteractionToMap(res))
 }
 
 func (h *ThreadHandler) ListBookmarks(w http.ResponseWriter, r *http.Request) {
@@ -384,8 +421,9 @@ func (h *ThreadHandler) ListBookmarks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.hydrateAuthors(ctx, res.Threads)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"threads":    res.Threads,
+		"threads":    ThreadsToSlice(res.Threads),
 		"nextCursor": res.NextCursor,
 		"hasMore":    res.HasMore,
 	})
@@ -422,7 +460,8 @@ func (h *ThreadHandler) GetThread(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, res.Thread)
+	h.hydrateAuthors(ctx, []*threadpb.Thread{res.Thread})
+	writeJSON(w, http.StatusOK, ThreadToMap(res.Thread))
 }
 
 func (h *ThreadHandler) ListReplies(w http.ResponseWriter, r *http.Request) {
@@ -487,8 +526,9 @@ func (h *ThreadHandler) ListReplies(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	h.hydrateAuthors(ctx, filteredReplies)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"replies":    filteredReplies,
+		"replies":    ThreadsToSlice(filteredReplies),
 		"nextCursor": res.NextCursor,
 		"hasMore":    res.HasMore,
 	})
@@ -537,8 +577,9 @@ func (h *ThreadHandler) ListUserThreads(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	h.hydrateAuthors(ctx, res.Threads)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"threads":    res.Threads,
+		"threads":    ThreadsToSlice(res.Threads),
 		"nextCursor": res.NextCursor,
 		"hasMore":    res.HasMore,
 	})
@@ -587,8 +628,9 @@ func (h *ThreadHandler) ListUserReplies(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	h.hydrateAuthors(ctx, res.Threads)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"threads":    res.Threads,
+		"threads":    ThreadsToSlice(res.Threads),
 		"nextCursor": res.NextCursor,
 		"hasMore":    res.HasMore,
 	})
@@ -632,8 +674,9 @@ func (h *ThreadHandler) ListUserLikes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.hydrateAuthors(ctx, res.Threads)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"threads":    res.Threads,
+		"threads":    ThreadsToSlice(res.Threads),
 		"nextCursor": res.NextCursor,
 		"hasMore":    res.HasMore,
 	})
@@ -682,8 +725,9 @@ func (h *ThreadHandler) ListUserMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	h.hydrateAuthors(ctx, res.Threads)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"threads":    res.Threads,
+		"threads":    ThreadsToSlice(res.Threads),
 		"nextCursor": res.NextCursor,
 		"hasMore":    res.HasMore,
 	})
@@ -710,7 +754,7 @@ func (h *ThreadHandler) TogglePin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, map[string]any{"success": res.Success, "isPinned": res.IsPinned, "message": res.Message})
 }
 
 func (h *ThreadHandler) PinThread(w http.ResponseWriter, r *http.Request) {
@@ -734,7 +778,7 @@ func (h *ThreadHandler) PinThread(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, map[string]any{"success": res.Success, "isPinned": res.IsPinned, "message": res.Message})
 }
 
 func (h *ThreadHandler) UnpinThread(w http.ResponseWriter, r *http.Request) {
@@ -758,5 +802,168 @@ func (h *ThreadHandler) UnpinThread(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusOK, map[string]any{"success": res.Success, "isPinned": res.IsPinned, "message": res.Message})
+}
+
+func (h *ThreadHandler) VotePoll(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.UserID(r.Context())
+	threadID := r.PathValue("id")
+	if threadID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Thread ID required"})
+		return
+	}
+
+	var body struct {
+		OptionID string `json:"optionId"`
+	}
+	if !decode(w, r, &body) || body.OptionID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "optionId is required"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
+	defer cancel()
+
+	res, err := h.threadClient.VotePoll(ctx, &threadpb.VotePollRequest{
+		ThreadId: threadID,
+		UserId:   userID,
+		OptionId: body.OptionID,
+	})
+	if err != nil {
+		writeGRPCError(w, err, "failed to vote poll")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"poll": PollToMap(res.Poll),
+	})
+}
+
+func (h *ThreadHandler) hydrateAuthors(ctx context.Context, threads []*threadpb.Thread) {
+	if len(threads) == 0 || h.authClient == nil {
+		return
+	}
+	seen := make(map[string]struct{}, len(threads))
+	ids := make([]string, 0, len(threads))
+	for _, t := range threads {
+		if t == nil || t.UserId == "" {
+			continue
+		}
+		if _, ok := seen[t.UserId]; !ok {
+			seen[t.UserId] = struct{}{}
+			ids = append(ids, t.UserId)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	profRes, err := h.authClient.GetProfilesByIDs(ctx, &authpb.GetProfilesByIDsRequest{UserIds: ids})
+	if err != nil || profRes == nil {
+		return
+	}
+	byID := make(map[string]*authpb.GetProfileResponse, len(profRes.Profiles))
+	for _, p := range profRes.Profiles {
+		byID[p.UserId] = p
+	}
+	for _, t := range threads {
+		if t == nil {
+			continue
+		}
+		if p, ok := byID[t.UserId]; ok {
+			t.AuthorName = p.Name
+			t.AuthorUsername = p.Username
+			t.AuthorAvatarUrl = p.ProfilePictureUrl
+			t.AuthorIsVerified = p.IsVerified
+		}
+	}
+}
+
+func PollToMap(p *threadpb.Poll) map[string]any {
+	if p == nil {
+		return nil
+	}
+	opts := make([]map[string]any, 0, len(p.Options))
+	for _, o := range p.Options {
+		opts = append(opts, map[string]any{
+			"id":         o.Id,
+			"text":       o.Text,
+			"voteCount":  o.VoteCount,
+			"percentage": o.Percentage,
+		})
+	}
+	return map[string]any{
+		"id":            p.Id,
+		"options":       opts,
+		"totalVotes":    p.TotalVotes,
+		"expiresAt":     p.ExpiresAt,
+		"isExpired":     p.IsExpired,
+		"votedOptionId": p.VotedOptionId,
+	}
+}
+
+func ThreadToMap(t *threadpb.Thread) map[string]any {
+	if t == nil {
+		return nil
+	}
+	media := make([]map[string]any, 0, len(t.Media))
+	for _, m := range t.Media {
+		media = append(media, map[string]any{
+			"id":        m.Id,
+			"url":       m.Url,
+			"mediaType": m.MediaType,
+			"position":  m.Position,
+		})
+	}
+	return map[string]any{
+		"id":               t.Id,
+		"userId":           t.UserId,
+		"authorName":       t.AuthorName,
+		"authorUsername":   t.AuthorUsername,
+		"authorAvatarUrl":  t.AuthorAvatarUrl,
+		"authorIsVerified": t.AuthorIsVerified,
+		"content":          t.Content,
+		"replyPermission":  t.ReplyPermission,
+		"categories":       t.Categories,
+		"communityId":      t.CommunityId,
+		"communityName":    t.CommunityName,
+		"isAd":             t.IsAd,
+		"scheduledAt":      t.ScheduledAt,
+		"createdAt":        t.CreatedAt,
+		"likeCount":        t.LikeCount,
+		"replyCount":       t.ReplyCount,
+		"repostCount":      t.RepostCount,
+		"bookmarkCount":    t.BookmarkCount,
+		"likedByMe":        t.LikedByMe,
+		"repostedByMe":     t.RepostedByMe,
+		"bookmarkedByMe":   t.BookmarkedByMe,
+		"repostedByName":   t.RepostedByName,
+		"parentId":         t.ParentId,
+		"isPinned":         t.IsPinned,
+		"pinnedAt":         t.PinnedAt,
+		"media":            media,
+		"poll":             PollToMap(t.Poll),
+	}
+}
+
+func ThreadsToSlice(threads []*threadpb.Thread) []map[string]any {
+	out := make([]map[string]any, 0, len(threads))
+	for _, t := range threads {
+		out = append(out, ThreadToMap(t))
+	}
+	return out
+}
+
+func InteractionToMap(r *threadpb.InteractionResponse) map[string]any {
+	if r == nil {
+		return map[string]any{}
+	}
+	return map[string]any{
+		"success":        r.Success,
+		"likeCount":      r.LikeCount,
+		"repostCount":    r.RepostCount,
+		"bookmarkCount":  r.BookmarkCount,
+		"likedByMe":      r.LikedByMe,
+		"repostedByMe":   r.RepostedByMe,
+		"bookmarkedByMe": r.BookmarkedByMe,
+	}
 }

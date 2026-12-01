@@ -10,16 +10,20 @@ type Config struct {
 	LogLevel    string
 	GRPCPort    string
 	DatabaseURL string
-	RedisAddr   string
+	RedisAddr     string
+	RabbitURL     string
+	CommunityAddr string
 }
 
 func Load() *Config {
 	return &Config{
-		Env:         getEnv("APP_ENV", "development"),
-		LogLevel:    getEnv("LOG_LEVEL", "debug"),
-		GRPCPort:    getEnv("THREAD_GRPC_PORT", "50052"),
-		DatabaseURL: getEnv("THREAD_DATABASE_URL", "postgres://thread_user:thread_pass@localhost:5434/thread_db?sslmode=disable"),
-		RedisAddr:   getEnv("REDIS_ADDR", "localhost:6379"),
+		Env:           getEnv("APP_ENV", "development"),
+		LogLevel:      getEnv("LOG_LEVEL", "debug"),
+		GRPCPort:      getEnv("THREAD_GRPC_PORT", "50052"),
+		DatabaseURL:   getEnv("THREAD_DATABASE_URL", "postgres://thread_user:thread_pass@localhost:5434/thread_db?sslmode=disable"),
+		RedisAddr:     getEnv("REDIS_ADDR", "localhost:6379"),
+		RabbitURL:     getEnv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
+		CommunityAddr: getEnv("COMMUNITY_SERVICE_ADDR", "localhost:50055"),
 	}
 }
 

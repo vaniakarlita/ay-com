@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { threadApi, type ThreadItem } from '../api';
+  import { exploreApi, messageApi, threadApi, type Conversation, type PollData, type SuggestedUser, type ThreadItem } from '../api';
   import { navigate } from '../router';
   import { currentUser } from '../user';
   import { formatRelativeTime } from '../utils/time';
+  import MediaOverlay from './MediaOverlay.svelte';
   import RichText from './RichText.svelte';
 
   let {
@@ -30,6 +31,97 @@
   let repostCount = $state(0);
   let bookmarked = $state(false);
 
+  let showShareModal = $state(false);
+  let shareConvs = $state<Conversation[]>([]);
+  let shareUserQuery = $state('');
+  let shareUsers = $state<SuggestedUser[]>([]);
+  let sendingShare = $state(false);
+  let shareSuccess = $state('');
+  let shareError = $state('');
+  let overlayIndex = $state<number | null>(null);
+  let pollState = $derived(thread.poll);
+  let votingPoll = $state(false);
+
+  async function handleVotePoll(e: MouseEvent, optionId: string) {
+    e.stopPropagation();
+    if (!pollState || pollState.votedOptionId || pollState.isExpired || votingPoll) return;
+    votingPoll = true;
+    try {
+      const res = await threadApi.votePoll(thread.id, optionId);
+      pollState = res.poll;
+    } catch {
+      return;
+    } finally {
+      votingPoll = false;
+    }
+  }
+
+  async function openShareModal(e: MouseEvent) {
+    e.stopPropagation();
+    showShareModal = true;
+    shareSuccess = '';
+    shareError = '';
+    shareUserQuery = '';
+    shareUsers = [];
+    try {
+      const res = await messageApi.listConversations();
+      shareConvs = res.conversations || [];
+    } catch {
+      shareConvs = [];
+    }
+  }
+
+  async function searchShareUsers(q: string) {
+    shareUserQuery = q;
+    if (!q.trim()) {
+      shareUsers = [];
+      return;
+    }
+    try {
+      const res = await exploreApi.suggest(q.trim());
+      shareUsers = (res.users || []).filter((u) => u.userId !== $currentUser?.userId);
+    } catch {
+      shareUsers = [];
+    }
+  }
+
+  async function sendThreadToConversation(convId: string) {
+    sendingShare = true;
+    shareError = '';
+    try {
+      await messageApi.sendMessage(convId, {
+        sharedThreadId: thread.id,
+        clientId: crypto.randomUUID(),
+      });
+      shareSuccess = 'Thread sent in message!';
+      setTimeout(() => {
+        showShareModal = false;
+      }, 900);
+    } catch (err: any) {
+      shareError = err.message || 'Failed to send thread';
+    } finally {
+      sendingShare = false;
+    }
+  }
+
+  async function sendThreadToUser(userId: string) {
+    sendingShare = true;
+    shareError = '';
+    try {
+      const res = await messageApi.createDirect(userId);
+      await sendThreadToConversation(res.conversation.id);
+    } catch (err: any) {
+      shareError = err.message || 'Failed to start chat';
+      sendingShare = false;
+    }
+  }
+
+  function convDisplayName(c: Conversation): string {
+    if (c.isGroup) return c.name || 'Group Chat';
+    const other = c.participants.find((p) => p.userId !== $currentUser?.userId);
+    return other ? `${other.name} (@${other.username})` : 'Direct Chat';
+  }
+
   $effect(() => {
     liked = thread.likedByMe;
     likeCount = thread.likeCount;
@@ -41,6 +133,24 @@
   const isOwner = $derived($currentUser?.userId === thread.userId);
   const initial = $derived((thread.authorName || 'U').charAt(0).toUpperCase());
   const relativeTime = $derived(formatRelativeTime(thread.createdAt));
+
+  let nowMs = $state(Date.now());
+  $effect(() => {
+    if (!thread.scheduledAt) return;
+    const schedMs = new Date(thread.scheduledAt).getTime();
+    if (schedMs <= Date.now()) return;
+    const id = setInterval(() => {
+      nowMs = Date.now();
+    }, 5000);
+    return () => clearInterval(id);
+  });
+
+  const isScheduledPending = $derived(
+    !!thread.scheduledAt && new Date(thread.scheduledAt).getTime() > nowMs
+  );
+  const scheduledLabel = $derived(
+    thread.scheduledAt ? new Date(thread.scheduledAt).toLocaleString() : ''
+  );
 
   function goToDetail(e: MouseEvent) {
     const target = e.target as HTMLElement;
@@ -271,6 +381,12 @@
         {/if}
       </header>
 
+      {#if isScheduledPending}
+        <div class="scheduled-waiting-banner">
+          <span>⏳ Waiting to post · Scheduled for {scheduledLabel}</span>
+        </div>
+      {/if}
+
       {#if thread.categories && thread.categories.length > 0}
         <div class="categories-row">
           {#each thread.categories as cat}
@@ -282,6 +398,70 @@
       <div class="body-text">
         <RichText text={thread.content} />
       </div>
+
+      {#if thread.media && thread.media.length > 0}
+        <div
+          class="thread-media-grid"
+          class:count-1={thread.media.length === 1}
+          class:count-2={thread.media.length === 2}
+          class:count-3={thread.media.length === 3}
+          class:count-4={thread.media.length >= 4}
+        >
+          {#each thread.media as item, idx (item.id || item.url)}
+            <button
+              type="button"
+              class="media-tile"
+              onclick={(e) => {
+                e.stopPropagation();
+                overlayIndex = idx;
+              }}
+              aria-label="Open media"
+            >
+              {#if item.mediaType === 'video'}
+                <video src={item.url} controls class="media-el" onclick={(e) => e.stopPropagation()}>
+                  <track kind="captions" />
+                </video>
+              {:else}
+                <img src={item.url} alt="" class="media-el" />
+              {/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
+
+      {#if pollState}
+        {@const showResults = !!pollState.votedOptionId || pollState.isExpired}
+        <div class="thread-poll-card" onclick={(e) => e.stopPropagation()} role="presentation">
+          {#each pollState.options as opt (opt.id)}
+            {#if showResults}
+              <div class="poll-result-row" class:voted={pollState.votedOptionId === opt.id}>
+                <div class="poll-bar" style={`width: ${Math.round(opt.percentage)}%`}></div>
+                <span class="poll-opt-label">
+                  {opt.text}
+                  {#if pollState.votedOptionId === opt.id}
+                    ✓
+                  {/if}
+                </span>
+                <span class="poll-opt-pct">{Math.round(opt.percentage)}%</span>
+              </div>
+            {:else}
+              <button
+                type="button"
+                class="poll-vote-btn"
+                disabled={votingPoll}
+                onclick={(e) => handleVotePoll(e, opt.id)}
+              >
+                {opt.text}
+              </button>
+            {/if}
+          {/each}
+          <div class="poll-meta">
+            <span>{pollState.totalVotes} {pollState.totalVotes === 1 ? 'vote' : 'votes'}</span>
+            <span>·</span>
+            <span>{pollState.isExpired ? 'Final results' : 'Poll active'}</span>
+          </div>
+        </div>
+      {/if}
 
       <footer class="actions">
         <button type="button" class="action-btn reply" aria-label="Reply">
@@ -339,10 +519,69 @@
             </svg>
           </span>
         </button>
+
+        <button
+          type="button"
+          class="action-btn share"
+          aria-label="Send in Message"
+          title="Send in Message"
+          onclick={openShareModal}
+        >
+          <span class="icon-wrap">
+            <svg viewBox="0 0 24 24" class="svg-icon">
+              <path d="M22 2L11 13" />
+              <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+            </svg>
+          </span>
+        </button>
       </footer>
     </div>
   </div>
 </article>
+
+{#if showShareModal}
+  <div class="share-modal-overlay" onclick={() => { showShareModal = false; }} role="presentation">
+    <div class="share-modal-card" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+      <div class="share-modal-head">
+        <h4>Send in Message</h4>
+        <button type="button" class="btn-close-share" onclick={() => { showShareModal = false; }}>✕</button>
+      </div>
+
+      {#if shareError}
+        <div class="share-err">{shareError}</div>
+      {/if}
+      {#if shareSuccess}
+        <div class="share-ok">{shareSuccess}</div>
+      {/if}
+
+      <input
+        type="text"
+        class="share-search"
+        placeholder="Search user to send..."
+        value={shareUserQuery}
+        oninput={(e) => searchShareUsers((e.target as HTMLInputElement).value)}
+      />
+
+      <div class="share-list">
+        {#if shareUsers.length > 0}
+          {#each shareUsers as u (u.userId)}
+            <button type="button" class="share-item" disabled={sendingShare} onclick={() => sendThreadToUser(u.userId)}>
+              <span>{u.name} (@{u.username})</span>
+              <span class="send-pill">Send</span>
+            </button>
+          {/each}
+        {:else}
+          {#each shareConvs as c (c.id)}
+            <button type="button" class="share-item" disabled={sendingShare} onclick={() => sendThreadToConversation(c.id)}>
+              <span>{convDisplayName(c)}</span>
+              <span class="send-pill">Send</span>
+            </button>
+          {/each}
+        {/if}
+      </div>
+    </div>
+  </div>
+{/if}
 
 <style lang="scss">
   .thread-card {
@@ -650,4 +889,198 @@
       }
     }
   }
+
+  .share-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 300;
+  }
+
+  .share-modal-card {
+    width: 90%;
+    max-width: 400px;
+    background: var(--bg, #111);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .share-modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    h4 { margin: 0; font-size: 1rem; }
+    .btn-close-share { background: none; border: none; color: var(--text); cursor: pointer; }
+  }
+
+  .share-search {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    box-sizing: border-box;
+  }
+
+  .share-list {
+    max-height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .share-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.85rem;
+    .send-pill { color: var(--primary, #1d9bf0); font-weight: 700; }
+  }
+
+  .share-err { color: #ef4444; font-size: 0.82rem; }
+  .share-ok { color: #10b981; font-size: 0.82rem; }
+
+  .thread-media-grid {
+    display: grid;
+    gap: 4px;
+    margin-top: 0.65rem;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+
+    &.count-1 {
+      grid-template-columns: 1fr;
+      .media-tile { max-height: 420px; }
+    }
+    &.count-2, &.count-4 {
+      grid-template-columns: 1fr 1fr;
+      .media-tile { aspect-ratio: 16 / 10; }
+    }
+    &.count-3 {
+      grid-template-columns: 1fr 1fr;
+      .media-tile { aspect-ratio: 16 / 10; }
+      .media-tile:first-child { grid-row: span 2; aspect-ratio: auto; }
+    }
+  }
+
+  .media-tile {
+    padding: 0;
+    border: none;
+    background: #000;
+    cursor: pointer;
+    overflow: hidden;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .media-el {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .thread-poll-card {
+    margin-top: 0.65rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  .poll-vote-btn {
+    width: 100%;
+    padding: 0.55rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--primary, #1d9bf0);
+    background: transparent;
+    color: var(--primary, #1d9bf0);
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-align: center;
+    &:hover:not(:disabled) {
+      background: rgba(29, 155, 240, 0.1);
+    }
+  }
+
+  .poll-result-row {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0.8rem;
+    border-radius: 8px;
+    overflow: hidden;
+    background: rgba(128, 128, 128, 0.12);
+    font-size: 0.9rem;
+
+    &.voted .poll-bar {
+      background: rgba(29, 155, 240, 0.35);
+    }
+  }
+
+  .poll-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: rgba(128, 128, 128, 0.22);
+    z-index: 0;
+  }
+
+  .poll-opt-label, .poll-opt-pct {
+    position: relative;
+    z-index: 1;
+  }
+
+  .poll-opt-pct {
+    font-weight: 700;
+  }
+
+  .poll-meta {
+    display: flex;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .scheduled-waiting-banner {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.65rem;
+    margin-bottom: 0.35rem;
+    border-radius: 999px;
+    border: 1px dashed var(--primary, #1d9bf0);
+    background: rgba(29, 155, 240, 0.08);
+    color: var(--primary, #1d9bf0);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
 </style>
+
+{#if overlayIndex !== null && thread.media && thread.media.length > 0}
+  <MediaOverlay
+    items={thread.media}
+    initialIndex={overlayIndex}
+    onClose={() => {
+      overlayIndex = null;
+    }}
+  />
+{/if}
