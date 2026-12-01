@@ -61,6 +61,7 @@
       await userApi.unblock(userId);
       blockedUsers = blockedUsers.filter((u) => u.userId !== userId);
     } catch {
+      return;
     } finally {
       blockedActionLoading[userId] = false;
     }
@@ -79,6 +80,7 @@
       privacySuccess = `Your account is now ${nextVal ? 'private' : 'public'}.`;
       setTimeout(() => (privacySuccess = ''), 3000);
     } catch {
+      return;
     } finally {
       savingPrivacy = false;
     }
@@ -111,6 +113,7 @@
       notifMention = res.notifMention;
       notifCommunity = res.notifCommunity;
     } catch {
+      return;
     } finally {
       notifLoading = false;
     }
@@ -129,6 +132,7 @@
       notifSavedMsg = 'Preferences saved successfully.';
       setTimeout(() => (notifSavedMsg = ''), 3000);
     } catch {
+      return;
     }
   }
 </script>

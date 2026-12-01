@@ -97,6 +97,7 @@
         profile.followerCount++;
       }
     } catch {
+      return;
     } finally {
       followInProgress = false;
     }
@@ -113,6 +114,7 @@
       showMenu = false;
       loadProfile();
     } catch {
+      return;
     } finally {
       blockInProgress = false;
     }
@@ -127,6 +129,7 @@
       showMenu = false;
       loadProfile();
     } catch {
+      return;
     } finally {
       blockInProgress = false;
     }
@@ -318,7 +321,12 @@
         </div>
 
         <div class="user-meta">
-          <h1 class="name">{profile.name}</h1>
+          <h1 class="name">
+            {profile.name}
+            {#if profile.isVerified}
+              <span class="verified-badge" title="Verified User">✓</span>
+            {/if}
+          </h1>
           <span class="username">@{profile.username}</span>
 
           {#if profile.bio}

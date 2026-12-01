@@ -130,7 +130,6 @@
 <svelte:window onkeydown={handleKeyDown} />
 
 <div class="modal-backdrop" onclick={onClose} role="presentation">
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
     class="modal-card"
     bind:this={modalRef}

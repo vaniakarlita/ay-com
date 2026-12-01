@@ -194,7 +194,6 @@
 
 <div class="modal-backdrop" onclick={onClose} role="presentation">
   <!-- svelte-ignore a11y_click_events_have_key_events -->
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="modal-card" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
     <div class="modal-header">
       <div class="header-left">

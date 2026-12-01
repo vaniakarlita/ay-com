@@ -17,6 +17,7 @@ theme.subscribe((value) => {
   try {
     localStorage.setItem('theme', value);
   } catch {
+    return;
   }
 });
 

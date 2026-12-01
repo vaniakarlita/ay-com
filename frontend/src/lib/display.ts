@@ -10,7 +10,9 @@ function getInitialFontSize(): FontSize {
   try {
     const saved = localStorage.getItem(FONT_SIZE_KEY);
     if (saved === 'small' || saved === 'normal' || saved === 'large') return saved;
-  } catch {}
+  } catch {
+    return 'normal';
+  }
   return 'normal';
 }
 
@@ -18,7 +20,9 @@ function getInitialFontColor(): FontColor {
   try {
     const saved = localStorage.getItem(FONT_COLOR_KEY);
     if (saved === 'default' || saved === 'warm' || saved === 'cool' || saved === 'contrast') return saved;
-  } catch {}
+  } catch {
+    return 'default';
+  }
   return 'default';
 }
 
@@ -30,7 +34,9 @@ fontSize.subscribe((size) => {
     document.documentElement.dataset.fontSize = size;
     try {
       localStorage.setItem(FONT_SIZE_KEY, size);
-    } catch {}
+    } catch {
+      return;
+    }
   }
 });
 
@@ -39,6 +45,8 @@ fontColor.subscribe((color) => {
     document.documentElement.dataset.fontColor = color;
     try {
       localStorage.setItem(FONT_COLOR_KEY, color);
-    } catch {}
+    } catch {
+      return;
+    }
   }
 });
