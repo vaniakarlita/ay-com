@@ -1,6 +1,13 @@
 .env
 *.env
 node_modules/
+frontend/dist/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.exe
 
 CASE.md
 Technical Test Web 27-1 - TakeHome.pdf
+compnet/
