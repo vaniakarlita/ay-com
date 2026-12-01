@@ -1,55 +1,465 @@
 services:
   auth-db:
     image: postgres:16-alpine
+    container_name: ay-auth-db
     environment:
-      POSTGRES_USER: auth_user
-      POSTGRES_PASSWORD: auth_pass
-      POSTGRES_DB: auth_db
+      POSTGRES_USER: ${AUTH_DB_USER:-auth_user}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASS:-auth_pass}
+      POSTGRES_DB: ${AUTH_DB_NAME:-auth_db}
     ports:
       - "5433:5432"
     volumes:
       - auth_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AUTH_DB_USER:-auth_user} -d ${AUTH_DB_NAME:-auth_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
 
   thread-db:
     image: postgres:16-alpine
+    container_name: ay-thread-db
     environment:
-      POSTGRES_USER: thread_user
-      POSTGRES_PASSWORD: thread_pass
-      POSTGRES_DB: thread_db
+      POSTGRES_USER: ${THREAD_DB_USER:-thread_user}
+      POSTGRES_PASSWORD: ${THREAD_DB_PASS:-thread_pass}
+      POSTGRES_DB: ${THREAD_DB_NAME:-thread_db}
     ports:
       - "5434:5432"
     volumes:
       - thread_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${THREAD_DB_USER:-thread_user} -d ${THREAD_DB_NAME:-thread_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
 
   user-db:
     image: postgres:16-alpine
+    container_name: ay-user-db
     environment:
-      POSTGRES_USER: user_user
-      POSTGRES_PASSWORD: user_pass
-      POSTGRES_DB: user_db
+      POSTGRES_USER: ${USER_DB_USER:-user_user}
+      POSTGRES_PASSWORD: ${USER_DB_PASS:-user_pass}
+      POSTGRES_DB: ${USER_DB_NAME:-user_db}
     ports:
       - "5435:5432"
     volumes:
       - user_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${USER_DB_USER:-user_user} -d ${USER_DB_NAME:-user_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  notification-db:
+    image: postgres:16-alpine
+    container_name: ay-notification-db
+    environment:
+      POSTGRES_USER: ${NOTIFICATION_DB_USER:-notif_user}
+      POSTGRES_PASSWORD: ${NOTIFICATION_DB_PASS:-notif_pass}
+      POSTGRES_DB: ${NOTIFICATION_DB_NAME:-notification_db}
+    ports:
+      - "5436:5432"
+    volumes:
+      - notification_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${NOTIFICATION_DB_USER:-notif_user} -d ${NOTIFICATION_DB_NAME:-notification_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  community-db:
+    image: postgres:16-alpine
+    container_name: ay-community-db
+    environment:
+      POSTGRES_USER: ${COMMUNITY_DB_USER:-community_user}
+      POSTGRES_PASSWORD: ${COMMUNITY_DB_PASS:-community_pass}
+      POSTGRES_DB: ${COMMUNITY_DB_NAME:-community_db}
+    ports:
+      - "5437:5432"
+    volumes:
+      - community_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${COMMUNITY_DB_USER:-community_user} -d ${COMMUNITY_DB_NAME:-community_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  message-db:
+    image: postgres:16-alpine
+    container_name: ay-message-db
+    environment:
+      POSTGRES_USER: ${MESSAGE_DB_USER:-message_user}
+      POSTGRES_PASSWORD: ${MESSAGE_DB_PASS:-message_pass}
+      POSTGRES_DB: ${MESSAGE_DB_NAME:-message_db}
+    ports:
+      - "5438:5432"
+    volumes:
+      - message_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MESSAGE_DB_USER:-message_user} -d ${MESSAGE_DB_NAME:-message_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  premium-db:
+    image: postgres:16-alpine
+    container_name: ay-premium-db
+    environment:
+      POSTGRES_USER: ${PREMIUM_DB_USER:-premium_user}
+      POSTGRES_PASSWORD: ${PREMIUM_DB_PASS:-premium_pass}
+      POSTGRES_DB: ${PREMIUM_DB_NAME:-premium_db}
+    ports:
+      - "5439:5432"
+    volumes:
+      - premium_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PREMIUM_DB_USER:-premium_user} -d ${PREMIUM_DB_NAME:-premium_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ai-db:
+    image: pgvector/pgvector:pg16
+    container_name: ay-ai-db
+    environment:
+      POSTGRES_USER: ${AI_DB_USER:-ai_user}
+      POSTGRES_PASSWORD: ${AI_DB_PASS:-ai_pass}
+      POSTGRES_DB: ${AI_DB_NAME:-ai_db}
+    ports:
+      - "5440:5432"
+    volumes:
+      - ai_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AI_DB_USER:-ai_user} -d ${AI_DB_NAME:-ai_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
+    container_name: ay-redis
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
   rabbitmq:
     image: rabbitmq:3-management-alpine
+    container_name: ay-rabbitmq
     ports:
       - "5672:5672"
       - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
 
   mailpit:
     image: axllent/mailpit
+    container_name: ay-mailpit
     ports:
       - "1025:1025"
       - "8025:8025"
+    restart: unless-stopped
+
+  auth-service:
+    build:
+      context: ./backend/auth-service
+    container_name: ay-auth-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      GRPC_PORT: 50051
+      DATABASE_URL: postgres://${AUTH_DB_USER:-auth_user}:${AUTH_DB_PASS:-auth_pass}@auth-db:5432/${AUTH_DB_NAME:-auth_db}?sslmode=disable
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-at-least-32-characters-long}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-at-least-32-characters-long}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@ay.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  user-service:
+    build:
+      context: ./backend/user-service
+    container_name: ay-user-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      USER_GRPC_PORT: 50053
+      USER_DATABASE_URL: postgres://${USER_DB_USER:-user_user}:${USER_DB_PASS:-user_pass}@user-db:5432/${USER_DB_NAME:-user_db}?sslmode=disable
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      user-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  community-service:
+    build:
+      context: ./backend/community-service
+    container_name: ay-community-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      COMMUNITY_GRPC_PORT: 50055
+      COMMUNITY_DATABASE_URL: postgres://${COMMUNITY_DB_USER:-community_user}:${COMMUNITY_DB_PASS:-community_pass}@community-db:5432/${COMMUNITY_DB_NAME:-community_db}?sslmode=disable
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      community-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  thread-service:
+    build:
+      context: ./backend/thread-service
+    container_name: ay-thread-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      THREAD_GRPC_PORT: 50052
+      THREAD_DATABASE_URL: postgres://${THREAD_DB_USER:-thread_user}:${THREAD_DB_PASS:-thread_pass}@thread-db:5432/${THREAD_DB_NAME:-thread_db}?sslmode=disable
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      COMMUNITY_SERVICE_ADDR: community-service:50055
+    depends_on:
+      thread-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      community-service:
+        condition: service_started
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: ./backend/notification-service
+    container_name: ay-notification-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PORT: 8084
+      GRPC_PORT: 50054
+      NOTIFICATION_DB_URL: postgres://${NOTIFICATION_DB_USER:-notif_user}:${NOTIFICATION_DB_PASS:-notif_pass}@notification-db:5432/${NOTIFICATION_DB_NAME:-notification_db}?sslmode=disable
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      USER_SERVICE_ADDR: user-service:50053
+      AUTH_SERVICE_ADDR: auth-service:50051
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-noreply@ay.com}
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+    restart: unless-stopped
+
+  message-service:
+    build:
+      context: ./backend/message-service
+    container_name: ay-message-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MESSAGE_GRPC_PORT: 50056
+      MESSAGE_DATABASE_URL: postgres://${MESSAGE_DB_USER:-message_user}:${MESSAGE_DB_PASS:-message_pass}@message-db:5432/${MESSAGE_DB_NAME:-message_db}?sslmode=disable
+      REDIS_ADDR: redis:6379
+      USER_SERVICE_ADDR: user-service:50053
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_BUCKET: ${SUPABASE_BUCKET:-ay-media}
+    depends_on:
+      message-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+    restart: unless-stopped
+
+  premium-service:
+    build:
+      context: ./backend/premium-service
+    container_name: ay-premium-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PREMIUM_GRPC_PORT: 50057
+      PREMIUM_DATABASE_URL: postgres://${PREMIUM_DB_USER:-premium_user}:${PREMIUM_DB_PASS:-premium_pass}@premium-db:5432/${PREMIUM_DB_NAME:-premium_db}?sslmode=disable
+      AUTH_SERVICE_ADDR: auth-service:50051
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      PREMIUM_ENCRYPTION_KEY: ${PREMIUM_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_placeholder}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_placeholder}
+      STRIPE_MONTHLY_PRICE_ID: ${STRIPE_MONTHLY_PRICE_ID:-}
+      STRIPE_YEARLY_PRICE_ID: ${STRIPE_YEARLY_PRICE_ID:-}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_BUCKET: ${SUPABASE_BUCKET:-ay-media}
+    depends_on:
+      premium-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: ./backend/gateway
+    container_name: ay-gateway
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8080:8080"
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PORT: 8080
+      AUTH_SERVICE_ADDR: auth-service:50051
+      THREAD_SERVICE_ADDR: thread-service:50052
+      USER_SERVICE_ADDR: user-service:50053
+      NOTIFICATION_SERVICE_ADDR: notification-service:50054
+      COMMUNITY_SERVICE_ADDR: community-service:50055
+      MESSAGE_SERVICE_ADDR: message-service:50056
+      PREMIUM_SERVICE_ADDR: premium-service:50057
+      AI_SERVICE_URL: http://ai-service:5000
+      AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:-dev-ai-internal-secret}
+      REDIS_ADDR: redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:-http://localhost:5173}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-at-least-32-characters-long}
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_KEY: ${SUPABASE_SERVICE_KEY:-}
+      SUPABASE_BUCKET: ${SUPABASE_BUCKET:-ay-media}
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      auth-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+      thread-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+      community-service:
+        condition: service_started
+      message-service:
+        condition: service_started
+      premium-service:
+        condition: service_started
+    restart: unless-stopped
+
+  ai-service:
+    build:
+      context: ./backend/ai-service
+    container_name: ay-ai-service
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      AI_PORT: 5000
+      AI_DATABASE_URL: postgresql://${AI_DB_USER:-ai_user}:${AI_DB_PASS:-ai_pass}@ai-db:5432/${AI_DB_NAME:-ai_db}
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_LLM_MODEL: ${GEMINI_LLM_MODEL:-gemini-3-flash-preview}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      AI_INTERNAL_SECRET: ${AI_INTERNAL_SECRET:-dev-ai-internal-secret}
+      GATEWAY_INTERNAL_URL: http://gateway:8080
+    depends_on:
+      ai-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+    container_name: ay-frontend
+    ports:
+      - "5173:8080"
+    depends_on:
+      gateway:
+        condition: service_started
+    restart: unless-stopped
 
 volumes:
   auth_db_data:
   thread_db_data:
   user_db_data:
+  notification_db_data:
+  community_db_data:
+  message_db_data:
+  premium_db_data:
+  ai_db_data:
