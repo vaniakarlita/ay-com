@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/redis/go-redis/v9"
+	"golang.org/x/crypto/bcrypt"
 	"google.golang.org/grpc"
 
 	"github.com/vaniakarlita/ay-com/backend/auth-service/authpb"
@@ -40,6 +41,17 @@ func main() {
 	}
 	defer pool.Close()
 	log.Info("connected to postgres")
+
+	if cfg.AdminEmail != "" && cfg.AdminPassword != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte(cfg.AdminPassword), bcrypt.DefaultCost)
+		if err == nil {
+			if err := db.SeedAdmin(ctx, pool, cfg.AdminEmail, "admin", "AY Admin", string(hash)); err != nil {
+				log.Warn("seed admin failed", "error", err)
+			} else {
+				log.Info("seed admin checked", "email", cfg.AdminEmail)
+			}
+		}
+	}
 
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr})
 	if err := rdb.Ping(ctx).Err(); err != nil {

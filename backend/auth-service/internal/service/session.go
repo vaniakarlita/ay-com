@@ -29,7 +29,7 @@ type TokenStore interface {
 }
 
 type TokenIssuer interface {
-	NewAccess(userID string) (string, error)
+	NewAccess(userID string, isAdmin bool) (string, error)
 	NewRefresh(userID string) (string, string, error)
 	ParseRefresh(raw string) (string, string, error)
 	RefreshTTL() time.Duration
@@ -62,7 +62,7 @@ func (s *AuthService) Login(ctx context.Context, req *authpb.LoginRequest) (*aut
 		return nil, err
 	}
 
-	access, refresh, err := s.issueTokens(ctx, cred.ID)
+	access, refresh, err := s.issueTokens(ctx, cred.ID, cred.IsAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +97,7 @@ func (s *AuthService) RefreshToken(ctx context.Context, req *authpb.RefreshToken
 		return nil, err
 	}
 
-	access, refresh, err := s.issueTokens(ctx, userID)
+	access, refresh, err := s.issueTokens(ctx, cred.ID, cred.IsAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -116,8 +116,8 @@ func (s *AuthService) Logout(ctx context.Context, req *authpb.LogoutRequest) (*a
 	return &authpb.LogoutResponse{Message: "logged out"}, nil
 }
 
-func (s *AuthService) issueTokens(ctx context.Context, userID string) (string, string, error) {
-	access, err := s.issuer.NewAccess(userID)
+func (s *AuthService) issueTokens(ctx context.Context, userID string, isAdmin bool) (string, string, error) {
+	access, err := s.issuer.NewAccess(userID, isAdmin)
 	if err != nil {
 		s.log.Error("sign access token failed", "error", err)
 		return "", "", status.Error(codes.Internal, "internal error")

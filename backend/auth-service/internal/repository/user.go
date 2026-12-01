@@ -38,6 +38,7 @@ type Credentials struct {
 	IsActive      bool
 	IsBanned      bool
 	IsDeactivated bool
+	IsAdmin       bool
 }
 
 type UserRepository struct {
@@ -93,9 +94,9 @@ func (r *UserRepository) Activate(ctx context.Context, email string) error {
 func (r *UserRepository) FindCredentials(ctx context.Context, email string) (Credentials, error) {
 	var c Credentials
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, password_hash, is_active, is_banned, is_deactivated
+		SELECT id, password_hash, is_active, is_banned, is_deactivated, is_admin
 		FROM users WHERE email = $1`, email,
-	).Scan(&c.ID, &c.PasswordHash, &c.IsActive, &c.IsBanned, &c.IsDeactivated)
+	).Scan(&c.ID, &c.PasswordHash, &c.IsActive, &c.IsBanned, &c.IsDeactivated, &c.IsAdmin)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Credentials{}, ErrNotFound
 	}
@@ -108,9 +109,9 @@ func (r *UserRepository) FindCredentials(ctx context.Context, email string) (Cre
 func (r *UserRepository) FindByID(ctx context.Context, id string) (Credentials, error) {
 	var c Credentials
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, password_hash, is_active, is_banned, is_deactivated
+		SELECT id, password_hash, is_active, is_banned, is_deactivated, is_admin
 		FROM users WHERE id = $1`, id,
-	).Scan(&c.ID, &c.PasswordHash, &c.IsActive, &c.IsBanned, &c.IsDeactivated)
+	).Scan(&c.ID, &c.PasswordHash, &c.IsActive, &c.IsBanned, &c.IsDeactivated, &c.IsAdmin)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Credentials{}, ErrNotFound
 	}
@@ -274,15 +275,17 @@ type Profile struct {
 	BannerURL         string
 	Bio               string
 	IsPrivate         bool
+	IsVerified        bool
+	IsAdmin           bool
 	CreatedAt         time.Time
 }
 
 func (r *UserRepository) FindProfile(ctx context.Context, id string) (Profile, error) {
 	var p Profile
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, name, username, profile_picture_url, banner_url, bio, is_private, created_at
+		SELECT id, name, username, profile_picture_url, banner_url, bio, is_private, is_verified, is_admin, created_at
 		FROM users WHERE id = $1`, id,
-	).Scan(&p.ID, &p.Name, &p.Username, &p.ProfilePictureURL, &p.BannerURL, &p.Bio, &p.IsPrivate, &p.CreatedAt)
+	).Scan(&p.ID, &p.Name, &p.Username, &p.ProfilePictureURL, &p.BannerURL, &p.Bio, &p.IsPrivate, &p.IsVerified, &p.IsAdmin, &p.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Profile{}, ErrNotFound
 	}
@@ -295,10 +298,10 @@ func (r *UserRepository) FindProfile(ctx context.Context, id string) (Profile, e
 func (r *UserRepository) FindProfileByUsername(ctx context.Context, username string) (Profile, error) {
 	var p Profile
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, name, username, profile_picture_url, banner_url, bio, is_private, created_at
+		SELECT id, name, username, profile_picture_url, banner_url, bio, is_private, is_verified, is_admin, created_at
 		FROM users 
 		WHERE username = $1 AND is_banned = FALSE AND is_deactivated = FALSE`, username,
-	).Scan(&p.ID, &p.Name, &p.Username, &p.ProfilePictureURL, &p.BannerURL, &p.Bio, &p.IsPrivate, &p.CreatedAt)
+	).Scan(&p.ID, &p.Name, &p.Username, &p.ProfilePictureURL, &p.BannerURL, &p.Bio, &p.IsPrivate, &p.IsVerified, &p.IsAdmin, &p.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Profile{}, ErrNotFound
 	}
@@ -324,7 +327,7 @@ func (r *UserRepository) FindProfilesByIDs(ctx context.Context, ids []string) ([
 	var profiles []Profile
 	for rows.Next() {
 		var p Profile
-		if err := rows.Scan(&p.ID, &p.Name, &p.Username, &p.ProfilePictureURL, &p.BannerURL, &p.Bio, &p.IsPrivate, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Username, &p.ProfilePictureURL, &p.BannerURL, &p.Bio, &p.IsPrivate, &p.IsVerified, &p.CreatedAt); err != nil {
 			return nil, err
 		}
 		profiles = append(profiles, p)
@@ -337,7 +340,7 @@ func (r *UserRepository) FindActiveProfilesByIDs(ctx context.Context, ids []stri
 		return nil, nil
 	}
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, name, username, profile_picture_url, banner_url, bio, is_private, created_at
+		SELECT id, name, username, profile_picture_url, banner_url, bio, is_private, is_verified, created_at
 		FROM users 
 		WHERE id = ANY($1) AND is_banned = FALSE AND is_deactivated = FALSE`, ids,
 	)
@@ -349,7 +352,40 @@ func (r *UserRepository) FindActiveProfilesByIDs(ctx context.Context, ids []stri
 	var profiles []Profile
 	for rows.Next() {
 		var p Profile
-		if err := rows.Scan(&p.ID, &p.Name, &p.Username, &p.ProfilePictureURL, &p.BannerURL, &p.Bio, &p.IsPrivate, &p.CreatedAt); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Username, &p.ProfilePictureURL, &p.BannerURL, &p.Bio, &p.IsPrivate, &p.IsVerified, &p.CreatedAt); err != nil {
+			return nil, err
+		}
+		profiles = append(profiles, p)
+	}
+	return profiles, nil
+}
+
+func (r *UserRepository) SearchProfiles(ctx context.Context, query string, limit, offset int) ([]Profile, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 35
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	searchPattern := "%" + query + "%"
+	rows, err := r.pool.Query(ctx, `
+		SELECT id, name, username, profile_picture_url, banner_url, bio, is_private, is_verified, created_at
+		FROM users
+		WHERE is_banned = FALSE AND is_deactivated = FALSE
+		  AND (name ILIKE $1 OR username ILIKE $1)
+		ORDER BY is_verified DESC, created_at DESC
+		LIMIT $2 OFFSET $3`, searchPattern, limit, offset,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var profiles []Profile
+	for rows.Next() {
+		var p Profile
+		if err := rows.Scan(&p.ID, &p.Name, &p.Username, &p.ProfilePictureURL, &p.BannerURL, &p.Bio, &p.IsPrivate, &p.IsVerified, &p.CreatedAt); err != nil {
 			return nil, err
 		}
 		profiles = append(profiles, p)

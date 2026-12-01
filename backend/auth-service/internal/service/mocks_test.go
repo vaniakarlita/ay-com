@@ -66,6 +66,14 @@ func (m *MockUserStore) FindActiveProfilesByIDs(ctx context.Context, ids []strin
 	return args.Get(0).([]repository.Profile), args.Error(1)
 }
 
+func (m *MockUserStore) SearchProfiles(ctx context.Context, query string, limit, offset int) ([]repository.Profile, error) {
+	args := m.Called(ctx, query, limit, offset)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]repository.Profile), args.Error(1)
+}
+
 func (m *MockUserStore) UpdatePassword(ctx context.Context, id, hash string) error {
 	return m.Called(ctx, id, hash).Error(0)
 }
@@ -77,6 +85,22 @@ func (m *MockUserStore) UpdateProfile(ctx context.Context, p repository.UpdatePr
 
 func (m *MockUserStore) Deactivate(ctx context.Context, id string) error {
 	return m.Called(ctx, id).Error(0)
+}
+
+func (m *MockUserStore) AdminListUsers(ctx context.Context, query string, limit, offset int) ([]repository.AdminUserModel, int64, error) {
+	args := m.Called(ctx, query, limit, offset)
+	if args.Get(0) == nil {
+		return nil, args.Get(1).(int64), args.Error(2)
+	}
+	return args.Get(0).([]repository.AdminUserModel), args.Get(1).(int64), args.Error(2)
+}
+
+func (m *MockUserStore) AdminSetBan(ctx context.Context, userID string, ban bool) error {
+	return m.Called(ctx, userID, ban).Error(0)
+}
+
+func (m *MockUserStore) SetVerified(ctx context.Context, userID string, verified bool) error {
+	return m.Called(ctx, userID, verified).Error(0)
 }
 
 type MockCodeStore struct{ mock.Mock }
@@ -162,8 +186,8 @@ func (m *MockTokenStore) ClearPasswordAttempts(ctx context.Context, userID strin
 
 type MockTokenIssuer struct{ mock.Mock }
 
-func (m *MockTokenIssuer) NewAccess(userID string) (string, error) {
-	args := m.Called(userID)
+func (m *MockTokenIssuer) NewAccess(userID string, isAdmin bool) (string, error) {
+	args := m.Called(userID, isAdmin)
 	return args.String(0), args.Error(1)
 }
 

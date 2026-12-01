@@ -49,7 +49,7 @@ func TestParseRefreshRejectsInvalidTokens(t *testing.T) {
 	old, _, err := expired.NewRefresh("user-1")
 	require.NoError(t, err)
 
-	access, err := m.NewAccess("user-1")
+	access, err := m.NewAccess("user-1", false)
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -72,7 +72,7 @@ func TestParseRefreshRejectsInvalidTokens(t *testing.T) {
 }
 
 func TestAccessTokenIsNotEmpty(t *testing.T) {
-	raw, err := newManager().NewAccess("user-1")
+	raw, err := newManager().NewAccess("user-1", false)
 	require.NoError(t, err)
 	assert.NotEmpty(t, raw)
 }

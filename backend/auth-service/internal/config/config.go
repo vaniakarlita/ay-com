@@ -22,6 +22,8 @@ type Config struct {
 	AccessTTL        time.Duration
 	RefreshTTL       time.Duration
 	RabbitURL        string
+	AdminEmail       string
+	AdminPassword    string
 }
 
 func Load() Config {
@@ -42,6 +44,8 @@ func Load() Config {
 		AccessTTL:        15 * time.Minute,
 		RefreshTTL:       7 * 24 * time.Hour,
 		RabbitURL:        get("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
+		AdminEmail:       get("ADMIN_EMAIL", "admin@ay.com"),
+		AdminPassword:    get("ADMIN_PASSWORD", "AdminPassword123!"),
 	}
 }
 

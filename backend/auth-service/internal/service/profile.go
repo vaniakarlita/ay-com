@@ -32,6 +32,8 @@ func (s *AuthService) GetProfile(ctx context.Context, req *authpb.GetProfileRequ
 		BannerUrl:         p.BannerURL,
 		Bio:               p.Bio,
 		IsPrivate:         p.IsPrivate,
+		IsVerified:        p.IsVerified,
+		IsAdmin:           p.IsAdmin,
 		CreatedAt:         p.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}, nil
 }
@@ -53,6 +55,8 @@ func (s *AuthService) GetProfileByUsername(ctx context.Context, req *authpb.GetP
 		BannerUrl:         p.BannerURL,
 		Bio:               p.Bio,
 		IsPrivate:         p.IsPrivate,
+		IsVerified:        p.IsVerified,
+		IsAdmin:           p.IsAdmin,
 		CreatedAt:         p.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}, nil
 }
@@ -91,6 +95,30 @@ func (s *AuthService) GetActiveProfilesByIDs(ctx context.Context, req *authpb.Ge
 			BannerUrl:         p.BannerURL,
 			Bio:               p.Bio,
 			IsPrivate:         p.IsPrivate,
+			CreatedAt:         p.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		})
+	}
+	return &authpb.GetProfilesByIDsResponse{Profiles: res}, nil
+}
+
+func (s *AuthService) SearchProfiles(ctx context.Context, req *authpb.SearchProfilesRequest) (*authpb.GetProfilesByIDsResponse, error) {
+	list, err := s.users.SearchProfiles(ctx, req.Query, int(req.Limit), int(req.Offset))
+	if err != nil {
+		s.log.Error("search profiles failed", "error", err)
+		return nil, status.Error(codes.Internal, "internal error")
+	}
+	var res []*authpb.GetProfileResponse
+	for _, p := range list {
+		res = append(res, &authpb.GetProfileResponse{
+			UserId:            p.ID,
+			Name:              p.Name,
+			Username:          p.Username,
+			ProfilePictureUrl: p.ProfilePictureURL,
+			BannerUrl:         p.BannerURL,
+			Bio:               p.Bio,
+			IsPrivate:         p.IsPrivate,
+			IsVerified:        p.IsVerified,
+			IsAdmin:           p.IsAdmin,
 			CreatedAt:         p.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		})
 	}
@@ -227,7 +255,7 @@ func (s *AuthService) UpdateProfile(ctx context.Context, req *authpb.UpdateProfi
 		_ = s.tokens.RevokeAllUserTokens(ctx, req.UserId)
 
 		if s.issuer != nil {
-			acc, err := s.issuer.NewAccess(req.UserId)
+			acc, err := s.issuer.NewAccess(req.UserId, updated.IsAdmin)
 			if err == nil {
 				ref, jti, err := s.issuer.NewRefresh(req.UserId)
 				if err == nil {

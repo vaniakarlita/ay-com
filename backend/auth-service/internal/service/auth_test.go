@@ -199,7 +199,7 @@ func TestLoginSuccess(t *testing.T) {
 	f := newFixture()
 	f.users.On("FindCredentials", mock.Anything, "adrian.yu@gmail.com").Return(
 		repository.Credentials{ID: "u1", PasswordHash: hash(t, "Abcdef1!"), IsActive: true}, nil)
-	f.issuer.On("NewAccess", "u1").Return("access-token", nil)
+	f.issuer.On("NewAccess", "u1", false).Return("access-token", nil)
 	f.issuer.On("NewRefresh", "u1").Return("refresh-token", "jti-1", nil)
 	f.issuer.On("RefreshTTL").Return(time.Hour)
 	f.tokens.On("Save", mock.Anything, "u1", "jti-1", time.Hour).Return(nil)
@@ -259,7 +259,7 @@ func TestRefreshTokenRotation(t *testing.T) {
 		f.issuer.On("ParseRefresh", "old").Return("u1", "jti-1", nil)
 		f.tokens.On("Consume", mock.Anything, "u1", "jti-1").Return(true, nil)
 		f.users.On("FindByID", mock.Anything, "u1").Return(repository.Credentials{ID: "u1", IsActive: true}, nil)
-		f.issuer.On("NewAccess", "u1").Return("access-2", nil)
+		f.issuer.On("NewAccess", "u1", false).Return("access-2", nil)
 		f.issuer.On("NewRefresh", "u1").Return("refresh-2", "jti-2", nil)
 		f.issuer.On("RefreshTTL").Return(time.Hour)
 		f.tokens.On("Save", mock.Anything, "u1", "jti-2", time.Hour).Return(nil)

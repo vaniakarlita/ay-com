@@ -21,6 +21,58 @@ service AuthService {
   rpc GetActiveProfilesByIDs(GetProfilesByIDsRequest) returns (GetProfilesByIDsResponse);
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
   rpc DeactivateAccount(DeactivateAccountRequest) returns (DeactivateAccountResponse);
+  rpc SearchProfiles(SearchProfilesRequest) returns (GetProfilesByIDsResponse);
+  rpc AdminListUsers(AdminListUsersRequest) returns (AdminListUsersResponse);
+  rpc AdminBanUser(AdminBanUserRequest) returns (AdminUserActionResponse);
+  rpc AdminUnbanUser(AdminBanUserRequest) returns (AdminUserActionResponse);
+  rpc SetVerified(SetVerifiedRequest) returns (AdminUserActionResponse);
+}
+
+message SetVerifiedRequest {
+  string user_id = 1;
+  bool is_verified = 2;
+}
+
+message AdminListUsersRequest {
+  string query = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message AdminUserItem {
+  string user_id = 1;
+  string name = 2;
+  string username = 3;
+  string email = 4;
+  string profile_picture_url = 5;
+  bool is_active = 6;
+  bool is_banned = 7;
+  bool is_deactivated = 8;
+  bool is_admin = 9;
+  bool is_verified = 10;
+  bool newsletter = 11;
+  string created_at = 12;
+}
+
+message AdminListUsersResponse {
+  repeated AdminUserItem users = 1;
+  int64 total = 2;
+}
+
+message AdminBanUserRequest {
+  string admin_id = 1;
+  string target_user_id = 2;
+}
+
+message AdminUserActionResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message SearchProfilesRequest {
+  string query = 1;
+  int32 limit = 2;
+  int32 offset = 3;
 }
 
 message DeactivateAccountRequest {
@@ -148,6 +200,8 @@ message GetProfileResponse {
   string bio = 6;
   string created_at = 7;
   bool is_private = 8;
+  bool is_verified = 9;
+  bool is_admin = 10;
 }
 
 message GetProfileByUsernameRequest {

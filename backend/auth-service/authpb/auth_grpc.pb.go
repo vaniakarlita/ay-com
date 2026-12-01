@@ -35,6 +35,11 @@ const (
 	AuthService_GetActiveProfilesByIDs_FullMethodName = "/auth.AuthService/GetActiveProfilesByIDs"
 	AuthService_UpdateProfile_FullMethodName          = "/auth.AuthService/UpdateProfile"
 	AuthService_DeactivateAccount_FullMethodName      = "/auth.AuthService/DeactivateAccount"
+	AuthService_SearchProfiles_FullMethodName         = "/auth.AuthService/SearchProfiles"
+	AuthService_AdminListUsers_FullMethodName         = "/auth.AuthService/AdminListUsers"
+	AuthService_AdminBanUser_FullMethodName           = "/auth.AuthService/AdminBanUser"
+	AuthService_AdminUnbanUser_FullMethodName         = "/auth.AuthService/AdminUnbanUser"
+	AuthService_SetVerified_FullMethodName            = "/auth.AuthService/SetVerified"
 )
 
 // AuthServiceClient is the client API for AuthService service.
@@ -57,6 +62,11 @@ type AuthServiceClient interface {
 	GetActiveProfilesByIDs(ctx context.Context, in *GetProfilesByIDsRequest, opts ...grpc.CallOption) (*GetProfilesByIDsResponse, error)
 	UpdateProfile(ctx context.Context, in *UpdateProfileRequest, opts ...grpc.CallOption) (*UpdateProfileResponse, error)
 	DeactivateAccount(ctx context.Context, in *DeactivateAccountRequest, opts ...grpc.CallOption) (*DeactivateAccountResponse, error)
+	SearchProfiles(ctx context.Context, in *SearchProfilesRequest, opts ...grpc.CallOption) (*GetProfilesByIDsResponse, error)
+	AdminListUsers(ctx context.Context, in *AdminListUsersRequest, opts ...grpc.CallOption) (*AdminListUsersResponse, error)
+	AdminBanUser(ctx context.Context, in *AdminBanUserRequest, opts ...grpc.CallOption) (*AdminUserActionResponse, error)
+	AdminUnbanUser(ctx context.Context, in *AdminBanUserRequest, opts ...grpc.CallOption) (*AdminUserActionResponse, error)
+	SetVerified(ctx context.Context, in *SetVerifiedRequest, opts ...grpc.CallOption) (*AdminUserActionResponse, error)
 }
 
 type authServiceClient struct {
@@ -227,6 +237,56 @@ func (c *authServiceClient) DeactivateAccount(ctx context.Context, in *Deactivat
 	return out, nil
 }
 
+func (c *authServiceClient) SearchProfiles(ctx context.Context, in *SearchProfilesRequest, opts ...grpc.CallOption) (*GetProfilesByIDsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetProfilesByIDsResponse)
+	err := c.cc.Invoke(ctx, AuthService_SearchProfiles_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) AdminListUsers(ctx context.Context, in *AdminListUsersRequest, opts ...grpc.CallOption) (*AdminListUsersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminListUsersResponse)
+	err := c.cc.Invoke(ctx, AuthService_AdminListUsers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) AdminBanUser(ctx context.Context, in *AdminBanUserRequest, opts ...grpc.CallOption) (*AdminUserActionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminUserActionResponse)
+	err := c.cc.Invoke(ctx, AuthService_AdminBanUser_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) AdminUnbanUser(ctx context.Context, in *AdminBanUserRequest, opts ...grpc.CallOption) (*AdminUserActionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminUserActionResponse)
+	err := c.cc.Invoke(ctx, AuthService_AdminUnbanUser_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authServiceClient) SetVerified(ctx context.Context, in *SetVerifiedRequest, opts ...grpc.CallOption) (*AdminUserActionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AdminUserActionResponse)
+	err := c.cc.Invoke(ctx, AuthService_SetVerified_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AuthServiceServer is the server API for AuthService service.
 // All implementations must embed UnimplementedAuthServiceServer
 // for forward compatibility.
@@ -247,6 +307,11 @@ type AuthServiceServer interface {
 	GetActiveProfilesByIDs(context.Context, *GetProfilesByIDsRequest) (*GetProfilesByIDsResponse, error)
 	UpdateProfile(context.Context, *UpdateProfileRequest) (*UpdateProfileResponse, error)
 	DeactivateAccount(context.Context, *DeactivateAccountRequest) (*DeactivateAccountResponse, error)
+	SearchProfiles(context.Context, *SearchProfilesRequest) (*GetProfilesByIDsResponse, error)
+	AdminListUsers(context.Context, *AdminListUsersRequest) (*AdminListUsersResponse, error)
+	AdminBanUser(context.Context, *AdminBanUserRequest) (*AdminUserActionResponse, error)
+	AdminUnbanUser(context.Context, *AdminBanUserRequest) (*AdminUserActionResponse, error)
+	SetVerified(context.Context, *SetVerifiedRequest) (*AdminUserActionResponse, error)
 	mustEmbedUnimplementedAuthServiceServer()
 }
 
@@ -304,6 +369,21 @@ func (UnimplementedAuthServiceServer) UpdateProfile(context.Context, *UpdateProf
 }
 func (UnimplementedAuthServiceServer) DeactivateAccount(context.Context, *DeactivateAccountRequest) (*DeactivateAccountResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeactivateAccount not implemented")
+}
+func (UnimplementedAuthServiceServer) SearchProfiles(context.Context, *SearchProfilesRequest) (*GetProfilesByIDsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchProfiles not implemented")
+}
+func (UnimplementedAuthServiceServer) AdminListUsers(context.Context, *AdminListUsersRequest) (*AdminListUsersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AdminListUsers not implemented")
+}
+func (UnimplementedAuthServiceServer) AdminBanUser(context.Context, *AdminBanUserRequest) (*AdminUserActionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AdminBanUser not implemented")
+}
+func (UnimplementedAuthServiceServer) AdminUnbanUser(context.Context, *AdminBanUserRequest) (*AdminUserActionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AdminUnbanUser not implemented")
+}
+func (UnimplementedAuthServiceServer) SetVerified(context.Context, *SetVerifiedRequest) (*AdminUserActionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetVerified not implemented")
 }
 func (UnimplementedAuthServiceServer) mustEmbedUnimplementedAuthServiceServer() {}
 func (UnimplementedAuthServiceServer) testEmbeddedByValue()                     {}
@@ -614,6 +694,96 @@ func _AuthService_DeactivateAccount_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AuthService_SearchProfiles_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchProfilesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).SearchProfiles(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_SearchProfiles_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).SearchProfiles(ctx, req.(*SearchProfilesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_AdminListUsers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminListUsersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).AdminListUsers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_AdminListUsers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).AdminListUsers(ctx, req.(*AdminListUsersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_AdminBanUser_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminBanUserRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).AdminBanUser(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_AdminBanUser_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).AdminBanUser(ctx, req.(*AdminBanUserRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_AdminUnbanUser_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AdminBanUserRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).AdminUnbanUser(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_AdminUnbanUser_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).AdminUnbanUser(ctx, req.(*AdminBanUserRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthService_SetVerified_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetVerifiedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).SetVerified(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_SetVerified_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).SetVerified(ctx, req.(*SetVerifiedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AuthService_ServiceDesc is the grpc.ServiceDesc for AuthService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -684,6 +854,26 @@ var AuthService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeactivateAccount",
 			Handler:    _AuthService_DeactivateAccount_Handler,
+		},
+		{
+			MethodName: "SearchProfiles",
+			Handler:    _AuthService_SearchProfiles_Handler,
+		},
+		{
+			MethodName: "AdminListUsers",
+			Handler:    _AuthService_AdminListUsers_Handler,
+		},
+		{
+			MethodName: "AdminBanUser",
+			Handler:    _AuthService_AdminBanUser_Handler,
+		},
+		{
+			MethodName: "AdminUnbanUser",
+			Handler:    _AuthService_AdminUnbanUser_Handler,
+		},
+		{
+			MethodName: "SetVerified",
+			Handler:    _AuthService_SetVerified_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

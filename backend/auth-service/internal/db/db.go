@@ -27,11 +27,15 @@ CREATE TABLE IF NOT EXISTS users (
 	is_deactivated BOOLEAN NOT NULL DEFAULT FALSE,
 	bio TEXT NOT NULL DEFAULT '',
 	is_private BOOLEAN NOT NULL DEFAULT FALSE,
+	is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+	is_admin BOOLEAN NOT NULL DEFAULT FALSE,
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT '';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_private BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;
 `
 
 func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
@@ -53,4 +57,31 @@ func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	}
 
 	return pool, nil
+}
+
+func SeedAdmin(ctx context.Context, pool *pgxpool.Pool, email, username, name, passwordHash string) error {
+	if email == "" || passwordHash == "" {
+		return nil
+	}
+	if username == "" {
+		username = "admin"
+	}
+	if name == "" {
+		name = "AY Admin"
+	}
+
+	query := `
+		INSERT INTO users (
+			name, username, email, password_hash, gender, date_of_birth,
+			profile_picture_url, banner_url, security_question, security_answer_hash,
+			is_active, is_admin, is_verified
+		) VALUES (
+			$1, $2, $3, $4, 'male', '1990-01-01',
+			'', '', 'What is your favorite video game?', 'dummy',
+			TRUE, TRUE, TRUE
+		)
+		ON CONFLICT (email) DO UPDATE SET is_admin = TRUE, is_active = TRUE
+	`
+	_, err := pool.Exec(ctx, query, name, username, email, passwordHash)
+	return err
 }

@@ -34,8 +34,12 @@ type UserStore interface {
 	FindProfileByUsername(ctx context.Context, username string) (repository.Profile, error)
 	FindProfilesByIDs(ctx context.Context, ids []string) ([]repository.Profile, error)
 	FindActiveProfilesByIDs(ctx context.Context, ids []string) ([]repository.Profile, error)
+	SearchProfiles(ctx context.Context, query string, limit, offset int) ([]repository.Profile, error)
 	UpdateProfile(ctx context.Context, p repository.UpdateProfileParams) (repository.Profile, error)
 	Deactivate(ctx context.Context, id string) error
+	AdminListUsers(ctx context.Context, query string, limit, offset int) ([]repository.AdminUserModel, int64, error)
+	AdminSetBan(ctx context.Context, userID string, ban bool) error
+	SetVerified(ctx context.Context, userID string, verified bool) error
 }
 
 type CodeStore interface {

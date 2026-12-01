@@ -54,7 +54,7 @@ func (s *AuthService) GoogleAuth(ctx context.Context, req *authpb.GoogleAuthRequ
 		return nil, err
 	}
 
-	access, refresh, err := s.issueTokens(ctx, cred.ID)
+	access, refresh, err := s.issueTokens(ctx, cred.ID, cred.IsAdmin)
 	if err != nil {
 		return nil, err
 	}

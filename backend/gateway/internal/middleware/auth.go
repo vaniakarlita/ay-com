@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/vaniakarlita/ay-com/backend/gateway/authpb"
 )
 
 type ctxKey struct{}
@@ -44,8 +45,35 @@ func Auth(secret string) func(http.Handler) http.Handler {
 	}
 }
 
+func RequireAdmin(authClient authpb.AuthServiceClient, secret string) func(http.Handler) http.Handler {
+	authMiddleware := Auth(secret)
+	return func(next http.Handler) http.Handler {
+		return authMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			userID := UserID(r.Context())
+			if userID == "" {
+				unauthorized(w)
+				return
+			}
+
+			prof, err := authClient.GetProfile(r.Context(), &authpb.GetProfileRequest{UserId: userID})
+			if err != nil || prof == nil || !prof.IsAdmin {
+				forbidden(w)
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		}))
+	}
+}
+
 func unauthorized(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusUnauthorized)
 	_, _ = w.Write([]byte(`{"error":"unauthorized"}`))
+}
+
+func forbidden(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusForbidden)
+	_, _ = w.Write([]byte(`{"error":"forbidden"}`))
 }
