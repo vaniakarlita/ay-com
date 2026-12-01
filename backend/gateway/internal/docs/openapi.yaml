@@ -13,6 +13,9 @@ tags:
   - name: Uploads
   - name: Threads
   - name: Users
+  - name: Explore
+  - name: Admin
+  - name: Notifications
 paths:
   /api/health:
     get:
@@ -375,6 +378,332 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/explore/trending:
+    get:
+      tags: [Explore]
+      summary: Get trending hashtags
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Trending hashtags list
+  /api/explore/suggest:
+    get:
+      tags: [Explore]
+      summary: Suggest user profiles matching query with Damerau-Levenshtein fuzzy ranking
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Suggested user profiles
+  /api/explore/search:
+    get:
+      tags: [Explore]
+      summary: Search threads, people, or media across tabs
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+        - in: query
+          name: hashtag
+          schema:
+            type: string
+        - in: query
+          name: tab
+          schema:
+            type: string
+            enum: [top, latest, people, media]
+            default: top
+        - in: query
+          name: filter
+          schema:
+            type: string
+            enum: [everyone, following, verified]
+            default: everyone
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: cursor
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Search results
+  /api/admin/users:
+    get:
+      tags: [Admin]
+      summary: List users with search and pagination (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of users
+        "403":
+          description: Forbidden (not admin)
+  /api/admin/users/{id}/ban:
+    post:
+      tags: [Admin]
+      summary: Ban a user (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User banned
+        "400":
+          description: Cannot ban self or another admin
+  /api/admin/users/{id}/unban:
+    post:
+      tags: [Admin]
+      summary: Unban a user (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User unbanned
+  /api/admin/reports:
+    get:
+      tags: [Admin]
+      summary: List user reports (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            default: pending
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: List of reports
+  /api/admin/reports/{id}/resolve:
+    post:
+      tags: [Admin]
+      summary: Accept and ban or reject a report (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [accept, reject]
+      responses:
+        "200":
+          description: Report resolved
+  /api/admin/categories:
+    get:
+      tags: [Admin]
+      summary: List categories (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Categories list
+    post:
+      tags: [Admin]
+      summary: Create category (Admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+      responses:
+        "201":
+          description: Category created
+  /api/admin/categories/{id}:
+    put:
+      tags: [Admin]
+      summary: Update category name (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+      responses:
+        "200":
+          description: Category updated
+    delete:
+      tags: [Admin]
+      summary: Delete category (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Category deleted
+  /api/notifications:
+    get:
+      tags: [Notifications]
+      summary: List user notifications (All or Mentions)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: filter
+          schema:
+            type: string
+            enum: [all, mentions]
+            default: all
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: cursor
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Notifications list
+  /api/notifications/read:
+    post:
+      tags: [Notifications]
+      summary: Mark notifications as read
+      security:
+        - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notificationId:
+                  type: string
+      responses:
+        "200":
+          description: Notifications marked as read
+  /api/notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: Get user's unread notifications count
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Unread notifications count
+  /api/notifications/stream-ticket:
+    post:
+      tags: [Notifications]
+      summary: Get short-lived single-use ticket for SSE connection
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Stream ticket generated
+  /api/notifications/stream:
+    get:
+      tags: [Notifications]
+      summary: Real-time notification SSE stream using one-time ticket
+      parameters:
+        - in: query
+          name: ticket
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: SSE event stream
   /api/threads:
     post:
       tags: [Threads]
@@ -861,6 +1190,350 @@ paths:
       responses:
         "200":
           description: Updated notification preferences
+  /api/messages/ws-ticket:
+    post:
+      tags: [Messages]
+      summary: Issue single-use WebSocket ticket
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Ticket created
+  /api/messages/ws:
+    get:
+      tags: [Messages]
+      summary: Real-time WebSocket chat stream
+      parameters:
+        - in: query
+          name: ticket
+          required: true
+          schema:
+            type: string
+      responses:
+        "101":
+          description: Switching Protocols to WebSocket
+  /api/messages/conversations:
+    get:
+      tags: [Messages]
+      summary: List and search user conversations
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Conversations list
+  /api/messages/conversations/direct:
+    post:
+      tags: [Messages]
+      summary: Create or get a 1:1 direct conversation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                targetUserId: { type: string }
+      responses:
+        "200":
+          description: Direct conversation
+  /api/messages/conversations/group:
+    post:
+      tags: [Messages]
+      summary: Create a group conversation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                participantIds:
+                  type: array
+                  items: { type: string }
+      responses:
+        "201":
+          description: Group conversation created
+  /api/messages/conversations/{id}:
+    get:
+      tags: [Messages]
+      summary: Get conversation detail
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Conversation detail
+    delete:
+      tags: [Messages]
+      summary: Clear conversation from user chat history
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Conversation cleared
+  /api/messages/conversations/{id}/participants:
+    post:
+      tags: [Messages]
+      summary: Add participant to group conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Participant added
+  /api/messages/conversations/{id}/participants/{userId}:
+    delete:
+      tags: [Messages]
+      summary: Remove participant or leave group conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Participant removed
+  /api/messages/conversations/{id}/messages:
+    get:
+      tags: [Messages]
+      summary: List messages in a conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: after
+          schema: { type: string }
+      responses:
+        "200":
+          description: Messages list
+    post:
+      tags: [Messages]
+      summary: Send a message in a conversation
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Message sent
+  /api/messages/{messageId}:
+    delete:
+      tags: [Messages]
+      summary: Unsend a message within 1 minute
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: messageId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Message unsent
+  /api/messages/search:
+    get:
+      tags: [Messages]
+      summary: Search messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Matching messages
+  /api/premium/status:
+    get:
+      tags: [Premium]
+      summary: Get user verification and subscription status
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Premium status
+  /api/premium/verify:
+    post:
+      tags: [Premium]
+      summary: Submit identity verification request
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nationalId: { type: string }
+                reason: { type: string }
+                facePhotoUrl: { type: string }
+      responses:
+        "201":
+          description: Verification submitted
+  /api/premium/checkout:
+    post:
+      tags: [Premium]
+      summary: Create Stripe Checkout session for approved user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                plan: { type: string, enum: [monthly, yearly] }
+      responses:
+        "200":
+          description: Checkout URL
+  /api/premium/webhook:
+    post:
+      tags: [Premium]
+      summary: Stripe webhook endpoint
+      responses:
+        "200":
+          description: Webhook processed
+  /api/premium/payments:
+    get:
+      tags: [Premium]
+      summary: Get payment history
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Payment history
+  /api/admin/premium/requests:
+    get:
+      tags: [Admin]
+      summary: List premium verification requests
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Verification requests list
+  /api/admin/premium/requests/{id}/review:
+    post:
+      tags: [Admin]
+      summary: Approve or reject a premium verification request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Review result
+  /api/ai/chat:
+    post:
+      tags: [AI]
+      summary: Ask the RAG AI assistant about AY.com content
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Answer with verified sources
+  /api/ai/chat/history:
+    get:
+      tags: [AI]
+      summary: Get AI chat conversation history
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Chat history
+    delete:
+      tags: [AI]
+      summary: Clear AI chat history
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Cleared
+  /api/threads/{id}/notes:
+    get:
+      tags: [Community Notes]
+      summary: Get AI-summarized Community Note and original notes for a thread
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Summary and notes
+    post:
+      tags: [Community Notes]
+      summary: Add a Community Note to a thread
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Note created
+  /api/notes/{noteId}/rate:
+    post:
+      tags: [Community Notes]
+      summary: Rate a Community Note as helpful or not helpful
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: noteId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Rating saved
 components:
   securitySchemes:
     bearerAuth:

@@ -13,7 +13,12 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/redis/go-redis/v9"
 	"github.com/vaniakarlita/ay-com/backend/gateway/authpb"
+	"github.com/vaniakarlita/ay-com/backend/gateway/communitypb"
+	"github.com/vaniakarlita/ay-com/backend/gateway/messagepb"
+	"github.com/vaniakarlita/ay-com/backend/gateway/notificationpb"
+	"github.com/vaniakarlita/ay-com/backend/gateway/premiumpb"
 	"github.com/vaniakarlita/ay-com/backend/gateway/threadpb"
 	"github.com/vaniakarlita/ay-com/backend/gateway/userpb"
 	"github.com/vaniakarlita/ay-com/backend/gateway/internal/config"
@@ -56,9 +61,51 @@ func main() {
 	}
 	defer userConn.Close()
 
+	notifConn, err := grpc.NewClient(cfg.NotificationAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		log.Error("create notification client failed", "error", err)
+		os.Exit(1)
+	}
+	defer notifConn.Close()
+
+	commConn, err := grpc.NewClient(cfg.CommunityAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		log.Error("create community client failed", "error", err)
+		os.Exit(1)
+	}
+	defer commConn.Close()
+
+	msgConn, err := grpc.NewClient(cfg.MessageAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		log.Error("create message client failed", "error", err)
+		os.Exit(1)
+	}
+	defer msgConn.Close()
+
+	premConn, err := grpc.NewClient(cfg.PremiumAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		log.Error("create premium client failed", "error", err)
+		os.Exit(1)
+	}
+	defer premConn.Close()
+
+	var rdb *redis.Client
+	if cfg.RedisAddr != "" {
+		rdb = redis.NewClient(&redis.Options{Addr: cfg.RedisAddr})
+		if err := rdb.Ping(context.Background()).Err(); err != nil {
+			log.Warn("gateway redis ping failed", "error", err)
+		} else {
+			log.Info("gateway connected to redis")
+		}
+	}
+
 	authClient := authpb.NewAuthServiceClient(conn)
 	threadClient := threadpb.NewThreadServiceClient(threadConn)
 	userClient := userpb.NewUserServiceClient(userConn)
+	notifClient := notificationpb.NewNotificationServiceClient(notifConn)
+	communityClient := communitypb.NewCommunityServiceClient(commConn)
+	messageClient := messagepb.NewMessageServiceClient(msgConn)
+	premiumClient := premiumpb.NewPremiumServiceClient(premConn)
 
 	mux := http.NewServeMux()
 	authHandler := handler.NewAuthHandler(authClient, log)
@@ -72,13 +119,38 @@ func main() {
 	threadHandler := handler.NewThreadHandler(threadClient, authClient, userClient, log)
 	threadHandler.Routes(mux, middleware.Auth(cfg.JWTAccessSecret))
 
+	exploreHandler := handler.NewExploreHandler(threadClient, authClient, userClient, threadHandler, log)
+	exploreHandler.Routes(mux, middleware.Auth(cfg.JWTAccessSecret))
+
 	userHandler := handler.NewUserHandler(userClient, authClient, log)
 	userHandler.Routes(mux, middleware.Auth(cfg.JWTAccessSecret))
 	userHandler.SettingsRoutes(mux, middleware.Auth(cfg.JWTAccessSecret))
 
-	var root http.Handler = mux
+	adminHandler := handler.NewAdminHandler(authClient, threadClient, userClient, communityClient, premiumClient, cfg.RabbitURL, log)
+	adminHandler.Routes(mux, middleware.RequireAdmin(authClient, cfg.JWTAccessSecret))
+
+	communityHandler := handler.NewCommunityHandler(communityClient, authClient, threadClient, cfg.JWTAccessSecret, log)
+	communityHandler.Routes(mux, middleware.Auth(cfg.JWTAccessSecret))
+
+	messageHandler := handler.NewMessageHandler(messageClient, authClient, threadClient, threadHandler, rdb, cfg.AllowedOrigin, log)
+	messageHandler.Routes(mux, middleware.Auth(cfg.JWTAccessSecret))
+
+	notifHandler := handler.NewNotificationHandler(notifClient, authClient, userClient, threadClient, rdb, log)
+	notifHandler.Routes(mux, middleware.Auth(cfg.JWTAccessSecret))
+
+	premiumHandler := handler.NewPremiumHandler(premiumClient, log)
+	premiumHandler.Routes(mux, middleware.Auth(cfg.JWTAccessSecret))
+
+	aiHandler := handler.NewAIHandler(cfg.AIServiceURL, cfg.AIInternalSecret, threadClient, communityClient, threadHandler, log)
+	aiHandler.Routes(mux, middleware.Auth(cfg.JWTAccessSecret))
+
+	topMux := http.NewServeMux()
+	premiumHandler.WebhookRoute(topMux)
+	aiHandler.InternalRoutes(topMux)
+	topMux.Handle("/", middleware.CORS(cfg.AllowedOrigin)(mux))
+
+	var root http.Handler = topMux
 	root = middleware.Logging(log)(root)
-	root = middleware.CORS(cfg.AllowedOrigin)(root)
 	root = middleware.Recover(log)(root)
 
 	srv := &http.Server{
