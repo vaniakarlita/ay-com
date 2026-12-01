@@ -1,0 +1,174 @@
+syntax = "proto3";
+
+package community;
+
+option go_package = "github.com/vaniakarlita/ay-com/backend/community-service/communitypb";
+
+service CommunityService {
+  rpc CreateCommunity(CreateCommunityRequest) returns (CommunityResponse);
+  rpc GetCommunity(GetCommunityRequest) returns (CommunityResponse);
+  rpc ListCommunities(ListCommunitiesRequest) returns (ListCommunitiesResponse);
+  rpc RequestJoin(JoinActionRequest) returns (JoinActionResponse);
+  rpc ReviewJoinRequest(ReviewJoinActionRequest) returns (JoinActionResponse);
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse);
+  rpc UpdateMemberRole(UpdateMemberRoleRequest) returns (JoinActionResponse);
+  rpc CheckMembership(CheckMembershipRequest) returns (CheckMembershipResponse);
+  rpc CheckMembershipsBatch(CheckMembershipsBatchRequest) returns (CheckMembershipsBatchResponse);
+  rpc AdminReviewCommunity(AdminReviewCommunityRequest) returns (CommunityResponse);
+  rpc ListCommunityCategories(Empty) returns (ListCategoriesResponse);
+  rpc CreateCommunityCategory(CategoryActionRequest) returns (CategoryResponse);
+  rpc UpdateCommunityCategory(UpdateCategoryRequest) returns (CategoryResponse);
+  rpc DeleteCommunityCategory(DeleteCategoryRequest) returns (CategoryResponse);
+}
+
+message Empty {}
+
+message CommunityCategory {
+  string id = 1;
+  string name = 2;
+}
+
+message ListCategoriesResponse {
+  repeated CommunityCategory categories = 1;
+}
+
+message CategoryActionRequest {
+  string name = 1;
+}
+
+message UpdateCategoryRequest {
+  string id = 1;
+  string name = 2;
+}
+
+message DeleteCategoryRequest {
+  string id = 1;
+}
+
+message CategoryResponse {
+  bool success = 1;
+  string message = 2;
+  CommunityCategory category = 3;
+}
+
+message Community {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string icon_url = 4;
+  string banner_url = 5;
+  repeated string rules = 6;
+  repeated string categories = 7;
+  string creator_id = 8;
+  string status = 9; // "pending", "approved", "rejected"
+  int32 member_count = 10;
+  string created_at = 11;
+  string my_role = 12; // "owner", "moderator", "member", or empty
+  string my_status = 13; // "approved", "pending", or empty
+}
+
+message CreateCommunityRequest {
+  string creator_id = 1;
+  string name = 2;
+  string description = 3;
+  string icon_url = 4;
+  string banner_url = 5;
+  repeated string rules = 6;
+  repeated string categories = 7;
+}
+
+message GetCommunityRequest {
+  string community_id = 1;
+  string viewer_user_id = 2;
+}
+
+message CommunityResponse {
+  bool success = 1;
+  string message = 2;
+  Community community = 3;
+}
+
+message ListCommunitiesRequest {
+  string viewer_user_id = 1;
+  string filter = 2; // "joined", "pending", "available", "admin_pending"
+  string query = 3;
+  string category = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListCommunitiesResponse {
+  repeated Community communities = 1;
+  int64 total = 2;
+}
+
+message JoinActionRequest {
+  string community_id = 1;
+  string user_id = 2;
+}
+
+message JoinActionResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message ReviewJoinActionRequest {
+  string community_id = 1;
+  string reviewer_id = 2;
+  string target_user_id = 3;
+  string action = 4; // "approve" or "reject"
+}
+
+message MemberItem {
+  string user_id = 1;
+  string role = 2; // "owner", "moderator", "member"
+  string status = 3; // "approved", "pending"
+  string joined_at = 4;
+}
+
+message ListMembersRequest {
+  string community_id = 1;
+  string viewer_user_id = 2;
+  string role_filter = 3; // "all", "members", "moderators", "pending"
+  string query = 4;
+  int32 limit = 5;
+  int32 offset = 6;
+}
+
+message ListMembersResponse {
+  repeated MemberItem members = 1;
+  int64 total = 2;
+}
+
+message UpdateMemberRoleRequest {
+  string community_id = 1;
+  string owner_id = 2;
+  string target_user_id = 3;
+  string new_role = 4; // "moderator" or "member"
+}
+
+message CheckMembershipRequest {
+  string community_id = 1;
+  string user_id = 2;
+}
+
+message CheckMembershipResponse {
+  bool is_member = 1;
+  string role = 2;
+  string status = 3;
+}
+
+message CheckMembershipsBatchRequest {
+  string user_id = 1;
+  repeated string community_ids = 2;
+}
+
+message CheckMembershipsBatchResponse {
+  repeated string joined_community_ids = 1;
+}
+
+message AdminReviewCommunityRequest {
+  string community_id = 1;
+  string admin_id = 2;
+  string action = 3; // "approve" or "reject"
+}
