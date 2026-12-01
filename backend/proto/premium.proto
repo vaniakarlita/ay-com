@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package premium;
+
+option go_package = "github.com/vaniakarlita/ay-com/backend/premium-service/premiumpb";
+
+service PremiumService {
+  rpc SubmitVerification(SubmitVerificationRequest) returns (VerificationResponse);
+  rpc GetPremiumStatus(GetPremiumStatusRequest) returns (PremiumStatusResponse);
+  rpc ListVerificationRequests(ListVerificationRequestsRequest) returns (ListVerificationRequestsResponse);
+  rpc ReviewVerificationRequest(ReviewVerificationRequestMsg) returns (VerificationResponse);
+  rpc CreateCheckoutSession(CreateCheckoutSessionRequest) returns (CreateCheckoutSessionResponse);
+  rpc HandleStripeWebhook(HandleStripeWebhookRequest) returns (ActionResponse);
+  rpc GetPaymentHistory(GetPaymentHistoryRequest) returns (GetPaymentHistoryResponse);
+}
+
+message ActionResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message SubmitVerificationRequest {
+  string user_id = 1;
+  string national_id = 2;
+  string reason = 3;
+  string face_photo_url = 4;
+}
+
+message VerificationItem {
+  string id = 1;
+  string user_id = 2;
+  string reason = 3;
+  string face_photo_url = 4;
+  string status = 5;
+  string reviewed_by = 6;
+  string reviewed_at = 7;
+  string created_at = 8;
+}
+
+message VerificationResponse {
+  bool success = 1;
+  string message = 2;
+  VerificationItem request = 3;
+}
+
+message GetPremiumStatusRequest {
+  string user_id = 1;
+}
+
+message PremiumStatusResponse {
+  string verification_status = 1;
+  bool is_premium = 2;
+  string plan = 3;
+  string expires_at = 4;
+  string rejection_reason = 5;
+}
+
+message ListVerificationRequestsRequest {
+  string status = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message ListVerificationRequestsResponse {
+  repeated VerificationItem requests = 1;
+  int64 total = 2;
+}
+
+message ReviewVerificationRequestMsg {
+  string request_id = 1;
+  string admin_id = 2;
+  string action = 3;
+}
+
+message CreateCheckoutSessionRequest {
+  string user_id = 1;
+  string plan = 2;
+  string success_url = 3;
+  string cancel_url = 4;
+}
+
+message CreateCheckoutSessionResponse {
+  string checkout_url = 1;
+  string session_id = 2;
+}
+
+message HandleStripeWebhookRequest {
+  bytes payload = 1;
+  string signature = 2;
+}
+
+message GetPaymentHistoryRequest {
+  string user_id = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+}
+
+message PaymentItem {
+  string id = 1;
+  string plan = 2;
+  int64 amount_cents = 3;
+  string currency = 4;
+  string status = 5;
+  string created_at = 6;
+}
+
+message GetPaymentHistoryResponse {
+  repeated PaymentItem payments = 1;
+  int64 total = 2;
+}
