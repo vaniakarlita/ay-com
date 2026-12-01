@@ -30,6 +30,22 @@ type mockFollowRepo struct {
 	getBlockedUserIDsFunc func(ctx context.Context, userID string) ([]string, error)
 	getNotifSettingsFunc func(ctx context.Context, userID string) (bool, bool, bool, bool, bool, error)
 	updateNotifSettingsFunc func(ctx context.Context, userID string, like, repost, follow, mention, comm bool) error
+	listReportsFunc   func(ctx context.Context, status string, limit, offset int) ([]repository.ReportItem, int64, error)
+	resolveReportFunc func(ctx context.Context, reportID, adminID, action string) (string, error)
+}
+
+func (m *mockFollowRepo) ListReports(ctx context.Context, status string, limit, offset int) ([]repository.ReportItem, int64, error) {
+	if m.listReportsFunc != nil {
+		return m.listReportsFunc(ctx, status, limit, offset)
+	}
+	return []repository.ReportItem{}, 0, nil
+}
+
+func (m *mockFollowRepo) ResolveReport(ctx context.Context, reportID, adminID, action string) (string, error) {
+	if m.resolveReportFunc != nil {
+		return m.resolveReportFunc(ctx, reportID, adminID, action)
+	}
+	return "target-user-id", nil
 }
 
 func (m *mockFollowRepo) Block(ctx context.Context, blockerID, blockedID string) error {
@@ -367,4 +383,50 @@ func TestNotificationSettings_Success(t *testing.T) {
 	assert.NoError(t, err)
 	assert.False(t, upRes.NotifLike)
 	assert.False(t, upRes.NotifCommunity)
+}
+
+func TestListReports_Success(t *testing.T) {
+	repo := &mockFollowRepo{
+		listReportsFunc: func(ctx context.Context, status string, limit, offset int) ([]repository.ReportItem, int64, error) {
+			return []repository.ReportItem{
+				{
+					ID:         "r1",
+					ReporterID: "u1",
+					ReportedID: "u2",
+					Reason:     "Spam",
+					Details:    "spamming",
+					Status:     "pending",
+					CreatedAt:  time.Now(),
+				},
+			}, 1, nil
+		},
+	}
+	svc := service.NewUserService(repo, nil, testLogger())
+
+	res, err := svc.ListReports(context.Background(), &userpb.ListReportsRequest{
+		Status: "pending",
+		Limit:  10,
+	})
+	assert.NoError(t, err)
+	assert.Equal(t, int64(1), res.Total)
+	assert.Len(t, res.Reports, 1)
+	assert.Equal(t, "r1", res.Reports[0].Id)
+}
+
+func TestResolveReport_Success(t *testing.T) {
+	repo := &mockFollowRepo{
+		resolveReportFunc: func(ctx context.Context, reportID, adminID, action string) (string, error) {
+			return "reported_user_1", nil
+		},
+	}
+	svc := service.NewUserService(repo, nil, testLogger())
+
+	res, err := svc.ResolveReport(context.Background(), &userpb.ResolveReportRequest{
+		ReportId: "r1",
+		AdminId:  "admin1",
+		Action:   "accept",
+	})
+	assert.NoError(t, err)
+	assert.True(t, res.Success)
+	assert.Equal(t, "reported_user_1", res.ReportedUserId)
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/vaniakarlita/ay-com/backend/user-service/internal/notifier"
 	"github.com/vaniakarlita/ay-com/backend/user-service/internal/repository"
 	"github.com/vaniakarlita/ay-com/backend/user-service/userpb"
 	"google.golang.org/grpc/codes"
@@ -16,16 +17,22 @@ import (
 
 type UserService struct {
 	userpb.UnimplementedUserServiceServer
-	repo   repository.FollowRepository
-	rdb    *redis.Client
-	logger *slog.Logger
+	repo     repository.FollowRepository
+	rdb      *redis.Client
+	logger   *slog.Logger
+	notifier *notifier.Publisher
 }
 
-func NewUserService(repo repository.FollowRepository, rdb *redis.Client, logger *slog.Logger) *UserService {
+func NewUserService(repo repository.FollowRepository, rdb *redis.Client, logger *slog.Logger, notifPub ...*notifier.Publisher) *UserService {
+	var pub *notifier.Publisher
+	if len(notifPub) > 0 {
+		pub = notifPub[0]
+	}
 	return &UserService{
-		repo:   repo,
-		rdb:    rdb,
-		logger: logger,
+		repo:     repo,
+		rdb:      rdb,
+		logger:   logger,
+		notifier: pub,
 	}
 }
 
@@ -52,6 +59,14 @@ func (s *UserService) Follow(ctx context.Context, req *userpb.FollowRequest) (*u
 	followers, following, isFollowing, err := s.repo.GetStats(ctx, req.FolloweeId, req.FollowerId)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "get stats failed: %v", err)
+	}
+
+	if s.notifier != nil {
+		s.notifier.Publish(ctx, notifier.Event{
+			Type:    "follow",
+			UserID:  req.FolloweeId,
+			ActorID: req.FollowerId,
+		})
 	}
 
 	return &userpb.FollowResponse{
@@ -82,6 +97,14 @@ func (s *UserService) Unfollow(ctx context.Context, req *userpb.FollowRequest) (
 	followers, following, isFollowing, err := s.repo.GetStats(ctx, req.FolloweeId, req.FollowerId)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "get stats failed: %v", err)
+	}
+
+	if s.notifier != nil {
+		s.notifier.Publish(ctx, notifier.Event{
+			Type:    "follow",
+			UserID:  req.FolloweeId,
+			ActorID: req.FollowerId,
+		})
 	}
 
 	return &userpb.FollowResponse{
@@ -482,5 +505,66 @@ func (s *UserService) UpdateNotificationSettings(ctx context.Context, req *userp
 		NotifFollow:    req.NotifFollow,
 		NotifMention:   req.NotifMention,
 		NotifCommunity: req.NotifCommunity,
+	}, nil
+}
+
+func (s *UserService) ListReports(ctx context.Context, req *userpb.ListReportsRequest) (*userpb.ListReportsResponse, error) {
+	reports, total, err := s.repo.ListReports(ctx, req.Status, int(req.Limit), int(req.Offset))
+	if err != nil {
+		s.logger.Error("list reports failed", "error", err)
+		return nil, status.Errorf(codes.Internal, "list reports failed: %v", err)
+	}
+
+	res := make([]*userpb.ReportItem, len(reports))
+	for i, r := range reports {
+		revBy := ""
+		if r.ReviewedBy != nil {
+			revBy = *r.ReviewedBy
+		}
+		revAt := ""
+		if r.ReviewedAt != nil {
+			revAt = r.ReviewedAt.Format(time.RFC3339)
+		}
+		res[i] = &userpb.ReportItem{
+			Id:         r.ID,
+			ReporterId: r.ReporterID,
+			ReportedId: r.ReportedID,
+			Reason:     r.Reason,
+			Details:    r.Details,
+			Status:     r.Status,
+			ReviewedBy: revBy,
+			ReviewedAt: revAt,
+			CreatedAt:  r.CreatedAt.Format(time.RFC3339),
+		}
+	}
+
+	return &userpb.ListReportsResponse{
+		Reports: res,
+		Total:   total,
+	}, nil
+}
+
+func (s *UserService) ResolveReport(ctx context.Context, req *userpb.ResolveReportRequest) (*userpb.ResolveReportResponse, error) {
+	if req.ReportId == "" || req.AdminId == "" {
+		return nil, status.Error(codes.InvalidArgument, "report_id and admin_id are required")
+	}
+
+	action := req.Action
+	if action == "accept" {
+		action = "accepted"
+	} else if action == "reject" {
+		action = "rejected"
+	}
+
+	reportedID, err := s.repo.ResolveReport(ctx, req.ReportId, req.AdminId, action)
+	if err != nil {
+		s.logger.Error("resolve report failed", "error", err, "report_id", req.ReportId)
+		return nil, status.Errorf(codes.InvalidArgument, "resolve report failed: %v", err)
+	}
+
+	return &userpb.ResolveReportResponse{
+		Success:        true,
+		Message:        "report resolved",
+		ReportedUserId: reportedID,
 	}, nil
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/vaniakarlita/ay-com/backend/user-service/internal/config"
 	"github.com/vaniakarlita/ay-com/backend/user-service/internal/db"
 	"github.com/vaniakarlita/ay-com/backend/user-service/internal/logger"
+	"github.com/vaniakarlita/ay-com/backend/user-service/internal/notifier"
 	"github.com/vaniakarlita/ay-com/backend/user-service/internal/repository"
 	"github.com/vaniakarlita/ay-com/backend/user-service/internal/service"
 	"github.com/vaniakarlita/ay-com/backend/user-service/userpb"
@@ -56,7 +57,8 @@ func main() {
 	}
 
 	repo := repository.NewFollowRepository(pool)
-	userSvc := service.NewUserService(repo, rdb, log)
+	notifPub := notifier.NewPublisher(cfg.RabbitURL, log)
+	userSvc := service.NewUserService(repo, rdb, log, notifPub)
 
 	server := grpc.NewServer()
 	userpb.RegisterUserServiceServer(server, userSvc)

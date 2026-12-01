@@ -37,6 +37,20 @@ type FollowRepository interface {
 	GetBlockedUserIDs(ctx context.Context, userID string) ([]string, error)
 	GetNotificationSettings(ctx context.Context, userID string) (like, repost, follow, mention, community bool, err error)
 	UpdateNotificationSettings(ctx context.Context, userID string, like, repost, follow, mention, community bool) error
+	ListReports(ctx context.Context, status string, limit, offset int) ([]ReportItem, int64, error)
+	ResolveReport(ctx context.Context, reportID, adminID, action string) (reportedUserID string, err error)
+}
+
+type ReportItem struct {
+	ID         string
+	ReporterID string
+	ReportedID string
+	Reason     string
+	Details    string
+	Status     string
+	ReviewedBy *string
+	ReviewedAt *time.Time
+	CreatedAt  time.Time
 }
 
 type pgFollowRepo struct {
@@ -386,4 +400,89 @@ func (r *pgFollowRepo) UpdateNotificationSettings(ctx context.Context, userID st
 	`
 	_, err := r.pool.Exec(ctx, query, userID, like, repost, follow, mention, community)
 	return err
+}
+
+func (r *pgFollowRepo) ListReports(ctx context.Context, status string, limit, offset int) ([]ReportItem, int64, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	whereClause := ""
+	args := []any{}
+	if status != "" && status != "all" {
+		whereClause = "WHERE status = $1"
+		args = append(args, status)
+	}
+
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM reports %s", whereClause)
+	var total int64
+	if err := r.pool.QueryRow(ctx, countQuery, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	query := fmt.Sprintf(`
+		SELECT id::text, reporter_id::text, reported_id::text, reason, details, status, 
+		       reviewed_by::text, reviewed_at, created_at
+		FROM reports
+		%s
+		ORDER BY created_at DESC
+		LIMIT $%d OFFSET $%d
+	`, whereClause, len(args)+1, len(args)+2)
+
+	args = append(args, limit, offset)
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	var reports []ReportItem
+	for rows.Next() {
+		var it ReportItem
+		var revBy *string
+		var revAt *time.Time
+		if err := rows.Scan(&it.ID, &it.ReporterID, &it.ReportedID, &it.Reason, &it.Details, &it.Status, &revBy, &revAt, &it.CreatedAt); err != nil {
+			return nil, 0, err
+		}
+		it.ReviewedBy = revBy
+		it.ReviewedAt = revAt
+		reports = append(reports, it)
+	}
+
+	return reports, total, nil
+}
+
+func (r *pgFollowRepo) ResolveReport(ctx context.Context, reportID, adminID, action string) (string, error) {
+	if action != "accepted" && action != "rejected" {
+		return "", fmt.Errorf("invalid action: %s", action)
+	}
+
+	var reportedID string
+	var currentStatus string
+	err := r.pool.QueryRow(ctx, `
+		SELECT reported_id::text, status
+		FROM reports
+		WHERE id = $1::uuid
+	`, reportID).Scan(&reportedID, &currentStatus)
+	if err != nil {
+		return "", err
+	}
+
+	if currentStatus != "pending" {
+		return reportedID, fmt.Errorf("report is already %s", currentStatus)
+	}
+
+	_, err = r.pool.Exec(ctx, `
+		UPDATE reports
+		SET status = $1, reviewed_by = $2::uuid, reviewed_at = NOW()
+		WHERE id = $3::uuid
+	`, action, adminID, reportID)
+	if err != nil {
+		return "", err
+	}
+
+	return reportedID, nil
 }

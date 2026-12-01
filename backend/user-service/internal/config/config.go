@@ -11,6 +11,7 @@ type Config struct {
 	GRPCPort    string
 	DatabaseURL string
 	RedisAddr   string
+	RabbitURL   string
 }
 
 func Load() *Config {
@@ -20,6 +21,7 @@ func Load() *Config {
 		GRPCPort:    getEnv("USER_GRPC_PORT", "50053"),
 		DatabaseURL: getEnv("USER_DATABASE_URL", "postgres://user_user:user_pass@localhost:5435/user_db?sslmode=disable"),
 		RedisAddr:   getEnv("REDIS_ADDR", "localhost:6379"),
+		RabbitURL:   getEnv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
 	}
 }
 
