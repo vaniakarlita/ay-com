@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package message;
+
+option go_package = "github.com/vaniakarlita/ay-com/backend/message-service/messagepb";
+
+service MessageService {
+  rpc CreateOrGetDirectConversation(DirectConversationRequest) returns (ConversationResponse);
+  rpc CreateGroupConversation(CreateGroupRequest) returns (ConversationResponse);
+  rpc GetConversation(GetConversationRequest) returns (ConversationResponse);
+  rpc ListConversations(ListConversationsRequest) returns (ListConversationsResponse);
+  rpc DeleteConversation(ConversationActionRequest) returns (ActionResponse);
+  rpc AddParticipant(ParticipantActionRequest) returns (ActionResponse);
+  rpc RemoveParticipant(ParticipantActionRequest) returns (ActionResponse);
+  rpc SendMessage(SendMessageRequest) returns (MessageResponse);
+  rpc UnsendMessage(UnsendMessageRequest) returns (ActionResponse);
+  rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse);
+  rpc SearchMessages(SearchMessagesRequest) returns (SearchMessagesResponse);
+}
+
+message ActionResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message DirectConversationRequest {
+  string user_id = 1;
+  string target_user_id = 2;
+}
+
+message CreateGroupRequest {
+  string creator_id = 1;
+  string name = 2;
+  repeated string participant_ids = 3;
+}
+
+message GetConversationRequest {
+  string conversation_id = 1;
+  string user_id = 2;
+}
+
+message ConversationActionRequest {
+  string conversation_id = 1;
+  string user_id = 2;
+}
+
+message ParticipantActionRequest {
+  string conversation_id = 1;
+  string actor_id = 2;
+  string target_user_id = 3;
+}
+
+message Participant {
+  string user_id = 1;
+  string joined_at = 2;
+}
+
+message MessageItem {
+  string id = 1;
+  string conversation_id = 2;
+  string sender_id = 3;
+  string content = 4;
+  string media_url = 5;
+  string media_type = 6;
+  string shared_thread_id = 7;
+  bool is_unsent = 8;
+  string client_id = 9;
+  string created_at = 10;
+}
+
+message Conversation {
+  string id = 1;
+  bool is_group = 2;
+  string name = 3;
+  string created_by = 4;
+  repeated Participant participants = 5;
+  MessageItem last_message = 6;
+  string created_at = 7;
+  string updated_at = 8;
+}
+
+message ConversationResponse {
+  bool success = 1;
+  string message = 2;
+  Conversation conversation = 3;
+}
+
+message ListConversationsRequest {
+  string user_id = 1;
+  string query = 2;
+  repeated string filter_user_ids = 3;
+  int32 limit = 4;
+  int32 offset = 5;
+}
+
+message ListConversationsResponse {
+  repeated Conversation conversations = 1;
+  int64 total = 2;
+}
+
+message SendMessageRequest {
+  string conversation_id = 1;
+  string sender_id = 2;
+  string content = 3;
+  string media_url = 4;
+  string media_type = 5;
+  string shared_thread_id = 6;
+  string client_id = 7;
+}
+
+message MessageResponse {
+  bool success = 1;
+  string message = 2;
+  MessageItem item = 3;
+}
+
+message UnsendMessageRequest {
+  string message_id = 1;
+  string user_id = 2;
+}
+
+message ListMessagesRequest {
+  string conversation_id = 1;
+  string user_id = 2;
+  string cursor = 3;
+  string after = 4;
+  int32 limit = 5;
+}
+
+message ListMessagesResponse {
+  repeated MessageItem messages = 1;
+  string next_cursor = 2;
+  bool has_more = 3;
+}
+
+message SearchMessagesRequest {
+  string user_id = 1;
+  string query = 2;
+  string conversation_id = 3;
+  int32 limit = 4;
+  int32 offset = 5;
+}
+
+message SearchMessagesResponse {
+  repeated MessageItem messages = 1;
+  int64 total = 2;
+}
