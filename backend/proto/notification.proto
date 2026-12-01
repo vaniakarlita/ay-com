@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package notification;
+
+option go_package = "github.com/vaniakarlita/ay-com/backend/notification-service/notificationpb";
+
+service NotificationService {
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  rpc MarkAsRead(MarkAsReadRequest) returns (MarkAsReadResponse);
+  rpc GetUnreadCount(GetUnreadCountRequest) returns (GetUnreadCountResponse);
+}
+
+message NotificationItem {
+  string id = 1;
+  string user_id = 2;
+  string actor_id = 3;
+  string type = 4;
+  string thread_id = 5;
+  bool is_read = 6;
+  string created_at = 7;
+}
+
+message ListNotificationsRequest {
+  string user_id = 1;
+  string filter = 2; // "all" or "mentions"
+  int32 limit = 3;
+  string cursor = 4;
+}
+
+message ListNotificationsResponse {
+  repeated NotificationItem notifications = 1;
+  string next_cursor = 2;
+  bool has_more = 3;
+}
+
+message MarkAsReadRequest {
+  string user_id = 1;
+  string notification_id = 2; // optional: if empty, mark all as read
+}
+
+message MarkAsReadResponse {
+  bool success = 1;
+  int32 unread_count = 2;
+}
+
+message GetUnreadCountRequest {
+  string user_id = 1;
+}
+
+message GetUnreadCountResponse {
+  int32 unread_count = 1;
+}
