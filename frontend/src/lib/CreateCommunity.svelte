@@ -99,12 +99,15 @@
     submitting = true;
     errorMsg = '';
     try {
+      const selectedNames = categories
+        .filter((c) => selectedCategoryIds.includes(c.id))
+        .map((c) => c.name);
       await communityApi.create({
         name: name.trim(),
         description: description.trim(),
         iconUrl: iconUrl.trim(),
         bannerUrl: bannerUrl.trim(),
-        categoryIds: selectedCategoryIds,
+        categoryIds: selectedNames,
         rules,
       });
       successMsg = 'Community request submitted! An administrator will review your community shortly.';
@@ -145,8 +148,15 @@
           {:else}
             <div class="icon-placeholder">Icon</div>
           {/if}
-          <label class="icon-upload-btn">
-            {uploadingIcon ? '...' : '📷'}
+          <label class="icon-upload-btn" aria-label="Upload community icon">
+            {#if uploadingIcon}
+              ...
+            {:else}
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            {/if}
             <input type="file" accept="image/*" onchange={handleIconUpload} disabled={uploadingIcon} />
           </label>
         </div>
@@ -250,7 +260,7 @@
   .btn-back {
     background: none;
     border: none;
-    color: var(--primary-color, #1d9bf0);
+    color: var(--primary, #1d9bf0);
     font-weight: 600;
     cursor: pointer;
     font-size: 14px;
@@ -258,7 +268,8 @@
   .banner-upload-area {
     height: 120px;
     border-radius: 12px;
-    background-color: #222;
+    background-color: rgba(128, 128, 128, 0.16);
+    border: 1px solid var(--border);
     background-size: cover;
     background-position: center;
     position: relative;
@@ -269,7 +280,7 @@
     padding: 12px;
   }
   .upload-btn-label {
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(15, 20, 25, 0.75);
     color: #fff;
     padding: 6px 12px;
     border-radius: 9999px;
@@ -291,27 +302,28 @@
     width: 100%;
     height: 100%;
     border-radius: 14px;
-    border: 3px solid var(--bg-body, #000);
+    border: 3px solid var(--bg);
     object-fit: cover;
-    background: #111;
+    background: var(--bg);
   }
   .icon-placeholder {
     width: 100%;
     height: 100%;
     border-radius: 14px;
-    border: 3px solid var(--bg-body, #000);
-    background: #444;
+    border: 3px solid var(--bg);
+    background: rgba(128, 128, 128, 0.28);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 11px;
-    color: #bbb;
+    font-weight: 600;
+    color: var(--text);
   }
   .icon-upload-btn {
     position: absolute;
     right: -4px;
     bottom: -4px;
-    background: var(--primary-color, #1d9bf0);
+    background: var(--primary, #1d9bf0);
     color: #fff;
     width: 24px;
     height: 24px;
@@ -334,13 +346,24 @@
   }
   .form-group input[type="text"], .form-group textarea {
     width: 100%;
-    background: var(--bg-input, #000);
-    border: 1px solid var(--border-color, #2f3336);
-    color: inherit;
+    background: rgba(128, 128, 128, 0.1);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: inherit;
+    line-height: 1.5;
     padding: 10px 14px;
-    border-radius: 8px;
+    border-radius: 10px;
     font-size: 14px;
     box-sizing: border-box;
+    outline: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  .form-group input[type="text"]:focus, .form-group textarea:focus {
+    border-color: var(--primary, #1d9bf0);
+    background: var(--bg);
+  }
+  .form-group textarea {
+    resize: vertical;
   }
   .categories-selector {
     display: flex;
@@ -349,23 +372,23 @@
   }
   .cat-chip {
     background: none;
-    border: 1px solid var(--border-color, #2f3336);
-    color: inherit;
+    border: 1px solid var(--border);
+    color: var(--text);
     padding: 6px 14px;
     border-radius: 9999px;
     font-size: 13px;
     cursor: pointer;
   }
   .cat-chip.selected {
-    background: var(--primary-color, #1d9bf0);
+    background: var(--primary, #1d9bf0);
     color: #fff;
-    border-color: var(--primary-color, #1d9bf0);
+    border-color: var(--primary, #1d9bf0);
   }
   .rules-builder {
-    border: 1px solid var(--border-color, #2f3336);
-    border-radius: 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
     padding: 12px;
-    background: var(--bg-input, rgba(0, 0, 0, 0.2));
+    background: rgba(128, 128, 128, 0.06);
   }
   .rule-input-row {
     display: flex;
@@ -382,7 +405,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 6px 8px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid var(--border);
     font-size: 13px;
   }
   .btn-del {
@@ -407,13 +430,13 @@
     border: none;
   }
   .btn-primary {
-    background: var(--primary-color, #1d9bf0);
+    background: var(--primary, #1d9bf0);
     color: #fff;
   }
   .btn-outline {
     background: transparent;
-    border: 1px solid var(--border-color, #2f3336);
-    color: inherit;
+    border: 1px solid var(--border);
+    color: var(--text);
   }
   .btn-sm {
     padding: 6px 14px;

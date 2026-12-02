@@ -253,8 +253,8 @@
     font-size: 14px;
   }
   .controls-card {
-    background: var(--bg-card, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--border-color, #2f3336);
+    background: var(--bg);
+    border: 1px solid var(--border);
     border-radius: 16px;
     padding: 16px;
     margin-bottom: 24px;
@@ -268,24 +268,28 @@
   .input-search {
     flex: 1;
     min-width: 200px;
-    background: var(--bg-input, #000);
-    border: 1px solid var(--border-color, #2f3336);
-    color: inherit;
+    background: rgba(128, 128, 128, 0.12);
+    border: 1px solid var(--border);
+    color: var(--text);
     padding: 10px 14px;
     border-radius: 9999px;
     font-size: 14px;
   }
   .select-cat {
-    background: var(--bg-input, #000);
-    border: 1px solid var(--border-color, #2f3336);
-    color: inherit;
+    background: rgba(128, 128, 128, 0.12);
+    border: 1px solid var(--border);
+    color: var(--text);
     padding: 10px 14px;
     border-radius: 9999px;
     font-size: 14px;
   }
+  .select-cat option {
+    background: var(--bg);
+    color: var(--text);
+  }
   .tabs {
     display: flex;
-    border-bottom: 1px solid var(--border-color, #2f3336);
+    border-bottom: 1px solid var(--border);
     gap: 8px;
   }
   .tab-btn {
@@ -299,8 +303,8 @@
     border-bottom: 2px solid transparent;
   }
   .tab-btn.active {
-    color: var(--text-color, #fff);
-    border-bottom-color: var(--primary-color, #1d9bf0);
+    color: var(--text);
+    border-bottom-color: var(--primary, #1d9bf0);
   }
   .communities-grid {
     display: grid;
@@ -309,8 +313,8 @@
     margin-bottom: 24px;
   }
   .comm-card {
-    background: var(--bg-card, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--border-color, #2f3336);
+    background: var(--bg);
+    border: 1px solid var(--border);
     border-radius: 16px;
     overflow: hidden;
     cursor: pointer;
@@ -320,7 +324,7 @@
   }
   .comm-card:hover {
     transform: translateY(-2px);
-    border-color: var(--primary-color, #1d9bf0);
+    border-color: var(--primary, #1d9bf0);
   }
   .banner {
     height: 96px;
@@ -337,7 +341,7 @@
     width: 52px;
     height: 52px;
     border-radius: 12px;
-    border: 3px solid var(--bg-body, #000);
+    border: 3px solid var(--bg);
     background: #111;
     object-fit: cover;
   }
@@ -348,8 +352,8 @@
     width: 52px;
     height: 52px;
     border-radius: 12px;
-    border: 3px solid var(--bg-body, #000);
-    background: var(--primary-color, #1d9bf0);
+    border: 3px solid var(--bg);
+    background: var(--primary, #1d9bf0);
     color: #fff;
     display: flex;
     align-items: center;
@@ -439,8 +443,8 @@
     justify-content: space-between;
     align-items: center;
     padding: 16px;
-    background: var(--bg-card, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--border-color, #2f3336);
+    background: var(--bg);
+    border: 1px solid var(--border);
     border-radius: 12px;
     flex-wrap: wrap;
     gap: 12px;
@@ -454,16 +458,16 @@
   }
   .btn-page-size {
     background: none;
-    border: 1px solid var(--border-color, #2f3336);
+    border: 1px solid var(--border);
     color: inherit;
     padding: 4px 8px;
     border-radius: 6px;
     cursor: pointer;
   }
   .btn-page-size.selected {
-    background: var(--primary-color, #1d9bf0);
+    background: var(--primary, #1d9bf0);
     color: #fff;
-    border-color: var(--primary-color, #1d9bf0);
+    border-color: var(--primary, #1d9bf0);
   }
   .page-controls {
     display: flex;
@@ -488,12 +492,12 @@
     border: none;
   }
   .btn-primary {
-    background: var(--primary-color, #1d9bf0);
+    background: var(--primary, #1d9bf0);
     color: #fff;
   }
   .btn-outline {
     background: transparent;
-    border: 1px solid var(--border-color, #2f3336);
+    border: 1px solid var(--border);
     color: inherit;
   }
   .btn-sm {

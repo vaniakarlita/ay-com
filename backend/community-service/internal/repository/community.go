@@ -199,27 +199,40 @@ func (r *pgCommunityRepo) ListCommunities(ctx context.Context, viewerID, filter,
 		return nil, 0, fmt.Errorf("count communities: %w", err)
 	}
 
+	selectArgs := make([]any, len(args))
+	copy(selectArgs, args)
+
+	memberJoin := ""
+	memberCols := "'' as my_role, '' as my_status"
+	groupBy := "GROUP BY c.id"
+	if viewerID != "" {
+		selectArgs = append(selectArgs, viewerID)
+		memberJoin = fmt.Sprintf("LEFT JOIN community_members cm ON cm.community_id = c.id AND cm.user_id = $%d::uuid", len(selectArgs))
+		memberCols = "COALESCE(cm.role, '') as my_role, COALESCE(cm.status, '') as my_status"
+		groupBy = "GROUP BY c.id, cm.role, cm.status"
+	}
+
+	selectArgs = append(selectArgs, limit, offset)
+	limitIdx := len(selectArgs) - 1
+	offsetIdx := len(selectArgs)
+
 	selectQuery := fmt.Sprintf(`
 		SELECT 
 			c.id::text, c.name, c.description, c.icon_url, c.banner_url, c.rules, c.creator_id::text,
 			c.status, c.member_count, c.created_at,
 			COALESCE(ARRAY_AGG(DISTINCT cc.name) FILTER (WHERE cc.name IS NOT NULL), '{}') as categories,
-			COALESCE(cm.role, '') as my_role,
-			COALESCE(cm.status, '') as my_status
+			%s
 		FROM communities c
 		LEFT JOIN community_category_mappings ccm ON ccm.community_id = c.id
 		LEFT JOIN community_categories cc ON cc.id = ccm.category_id
-		LEFT JOIN community_members cm ON cm.community_id = c.id AND cm.user_id = $1::uuid
 		%s
-		GROUP BY c.id, cm.role, cm.status
+		%s
+		%s
 		ORDER BY c.member_count DESC, c.created_at DESC
 		LIMIT $%d OFFSET $%d
-	`, whereClause, len(args)+2, len(args)+3)
+	`, memberCols, memberJoin, whereClause, groupBy, limitIdx, offsetIdx)
 
-	finalArgs := append([]any{viewerID}, args...)
-	finalArgs = append(finalArgs, limit, offset)
-
-	rows, err := r.pool.Query(ctx, selectQuery, finalArgs...)
+	rows, err := r.pool.Query(ctx, selectQuery, selectArgs...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("query communities: %w", err)
 	}

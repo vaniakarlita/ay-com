@@ -333,8 +333,8 @@
   .community-detail-page {
     max-width: 680px;
     margin: 0 auto;
-    border-left: 1px solid var(--border-color, #2f3336);
-    border-right: 1px solid var(--border-color, #2f3336);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
     min-height: 100vh;
   }
   .banner {
@@ -346,7 +346,7 @@
   .header-content {
     padding: 0 16px 16px;
     position: relative;
-    border-bottom: 1px solid var(--border-color, #2f3336);
+    border-bottom: 1px solid var(--border);
   }
   .avatar-row {
     display: flex;
@@ -359,7 +359,7 @@
     width: 80px;
     height: 80px;
     border-radius: 16px;
-    border: 4px solid var(--bg-body, #000);
+    border: 4px solid var(--bg);
     object-fit: cover;
     background: #111;
   }
@@ -367,8 +367,8 @@
     width: 80px;
     height: 80px;
     border-radius: 16px;
-    border: 4px solid var(--bg-body, #000);
-    background: var(--primary-color, #1d9bf0);
+    border: 4px solid var(--bg);
+    background: var(--primary);
     color: #fff;
     display: flex;
     align-items: center;
@@ -396,7 +396,7 @@
   .desc {
     font-size: 14px;
     margin: 0 0 12px;
-    color: var(--text-color, #e7e9ea);
+    color: var(--text);
   }
   .category-pills {
     display: flex;
@@ -405,14 +405,14 @@
   }
   .cat-pill {
     background: rgba(29, 155, 240, 0.1);
-    color: var(--primary-color, #1d9bf0);
+    color: var(--primary);
     padding: 2px 10px;
     border-radius: 9999px;
     font-size: 12px;
   }
   .tabs-nav {
     display: flex;
-    border-bottom: 1px solid var(--border-color, #2f3336);
+    border-bottom: 1px solid var(--border);
   }
   .tab {
     flex: 1;
@@ -426,17 +426,17 @@
     border-bottom: 2px solid transparent;
   }
   .tab.active {
-    color: var(--text-color, #fff);
-    border-bottom-color: var(--primary-color, #1d9bf0);
+    color: var(--text);
+    border-bottom-color: var(--primary);
   }
   .post-box {
     padding: 16px;
-    border-bottom: 1px solid var(--border-color, #2f3336);
+    border-bottom: 1px solid var(--border);
   }
   .post-box textarea {
     width: 100%;
-    background: var(--bg-input, #000);
-    border: 1px solid var(--border-color, #2f3336);
+    background: var(--bg);
+    border: 1px solid var(--border);
     color: inherit;
     padding: 10px;
     border-radius: 8px;
@@ -479,7 +479,7 @@
   }
   .modal-content {
     background: var(--bg-card, #16181c);
-    border: 1px solid var(--border-color, #2f3336);
+    border: 1px solid var(--border);
     border-radius: 16px;
     width: 90%;
     max-width: 520px;
@@ -493,7 +493,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-bottom: 1px solid var(--border-color, #2f3336);
+    border-bottom: 1px solid var(--border);
   }
   .modal-header h3 {
     margin: 0;
@@ -507,7 +507,7 @@
   }
   .modal-tabs {
     display: flex;
-    border-bottom: 1px solid var(--border-color, #2f3336);
+    border-bottom: 1px solid var(--border);
   }
   .m-tab {
     flex: 1;
@@ -522,7 +522,7 @@
   }
   .m-tab.active {
     color: #fff;
-    border-bottom-color: var(--primary-color, #1d9bf0);
+    border-bottom-color: var(--primary);
   }
   .members-list-scroll {
     flex: 1;
@@ -552,7 +552,7 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: var(--primary-color, #1d9bf0);
+    background: var(--primary);
     color: #fff;
     display: flex;
     align-items: center;
@@ -584,7 +584,7 @@
   .role-member { background: #2f3336; color: #aaa; }
   .modal-pagination {
     padding: 12px 16px;
-    border-top: 1px solid var(--border-color, #2f3336);
+    border-top: 1px solid var(--border);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -598,7 +598,7 @@
   }
   .btn-page-size {
     background: none;
-    border: 1px solid var(--border-color, #2f3336);
+    border: 1px solid var(--border);
     color: inherit;
     padding: 2px 6px;
     border-radius: 4px;
@@ -606,7 +606,7 @@
     cursor: pointer;
   }
   .btn-page-size.selected {
-    background: var(--primary-color, #1d9bf0);
+    background: var(--primary);
     color: #fff;
   }
   .page-controls {
@@ -623,12 +623,12 @@
     border: none;
   }
   .btn-primary {
-    background: var(--primary-color, #1d9bf0);
+    background: var(--primary);
     color: #fff;
   }
   .btn-outline {
     background: transparent;
-    border: 1px solid var(--border-color, #2f3336);
+    border: 1px solid var(--border);
     color: inherit;
   }
   .btn-sm {
