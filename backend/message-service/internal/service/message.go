@@ -66,6 +66,10 @@ func (s *MessageService) validateMediaURL(raw string) error {
 	if raw == "" {
 		return nil
 	}
+	if strings.HasPrefix(raw, "/api/uploads/files/") ||
+		((strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://")) && strings.Contains(raw, "/api/uploads/files/")) {
+		return nil
+	}
 	if s.supabasePrefix != "" {
 		if !strings.HasPrefix(raw, s.supabasePrefix) {
 			return errors.New("media_url must belong to the application storage bucket")
