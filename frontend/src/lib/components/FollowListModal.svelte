@@ -49,15 +49,16 @@
 
       if (reqId !== currentRequestId) return;
 
+      const incoming = res.users ?? [];
       if (isAppend) {
-        users = [...users, ...res.users];
+        users = [...users, ...incoming];
       } else {
-        users = res.users;
+        users = incoming;
       }
-      nextCursor = res.nextCursor;
-      hasMore = res.hasMore;
+      nextCursor = res.nextCursor ?? '';
+      hasMore = Boolean(res.hasMore);
 
-      if (res.users.length === 0 && res.hasMore && res.nextCursor) {
+      if (incoming.length === 0 && res.hasMore && res.nextCursor) {
         loadData(tab, res.nextCursor, true);
       }
     } catch (err: any) {

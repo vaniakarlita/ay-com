@@ -18,6 +18,7 @@
 
   let content = $state('');
   let replyPermission = $state('everyone');
+  let viewPermission = $state('everyone');
   let selectedCategory = $state('');
   let isScheduling = $state(false);
   let scheduledDate = $state('');
@@ -134,6 +135,7 @@
       const thread = await threadApi.create({
         content: content.trim(),
         replyPermission,
+        viewPermission,
         categories: selectedCategory ? [selectedCategory] : [],
         scheduledAt: scheduledAt || undefined,
         parentId: parentId || undefined,
@@ -142,6 +144,7 @@
       });
 
       content = '';
+      viewPermission = 'everyone';
       selectedCategory = '';
       isScheduling = false;
       scheduledDate = '';
@@ -262,6 +265,14 @@
           </select>
         </div>
 
+        <div class="select-group">
+          <label for="view-perm-select" class="sr-only">Who can see</label>
+          <select id="view-perm-select" bind:value={viewPermission}>
+            <option value="everyone">Everyone can see</option>
+            <option value="only_me">Only you can see</option>
+          </select>
+        </div>
+
         <!-- Reply Permission selector -->
         <div class="select-group">
           <label for="perm-select" class="sr-only">Who can reply</label>
@@ -269,6 +280,7 @@
             <option value="everyone">Everyone can reply</option>
             <option value="following">Accounts you follow</option>
             <option value="verified">Verified accounts only</option>
+            <option value="only_me">Only you can reply</option>
           </select>
         </div>
 

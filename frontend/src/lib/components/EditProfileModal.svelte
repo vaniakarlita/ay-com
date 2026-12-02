@@ -46,6 +46,20 @@
   let avatarInput: HTMLInputElement;
   let bannerInput: HTMLInputElement;
 
+  const hasChanges = $derived(
+    name !== (user.name || '') ||
+      username !== (user.username || '') ||
+      bio !== (user.bio || '') ||
+      profilePictureUrl !== (user.profilePictureUrl || '') ||
+      bannerUrl !== (user.bannerUrl || '') ||
+      email.trim() !== '' ||
+      gender !== '' ||
+      dateOfBirth !== '' ||
+      oldPassword !== '' ||
+      newPassword !== '' ||
+      confirmPassword !== ''
+  );
+
   async function handleAvatarChange(e: Event) {
     const input = e.target as HTMLInputElement;
     if (!input.files || input.files.length === 0) return;
@@ -206,7 +220,7 @@
         class="btn-save"
         type="submit"
         form="edit-profile-form"
-        disabled={saving || uploadingAvatar || uploadingBanner}
+        disabled={!hasChanges || saving || uploadingAvatar || uploadingBanner}
       >
         {saving ? 'Saving...' : 'Save'}
       </button>
@@ -231,8 +245,12 @@
           onclick={() => bannerInput.click()}
           disabled={uploadingBanner}
           title="Change banner"
+          aria-label="Change banner"
         >
-          📷
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
         </button>
         <input
           type="file"
@@ -256,8 +274,12 @@
             onclick={() => avatarInput.click()}
             disabled={uploadingAvatar}
             title="Change photo"
+            aria-label="Change photo"
           >
-            📷
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="13" r="4" />
+            </svg>
           </button>
           <input
             type="file"
@@ -445,22 +467,24 @@
   }
 
   .btn-save {
-    background: var(--text-primary, #0f1419);
-    color: var(--bg-surface, #ffffff);
+    background: var(--primary, #1d9bf0);
+    color: #ffffff;
     border: none;
     border-radius: 9999px;
     padding: 8px 18px;
     font-weight: 700;
     font-size: 0.95rem;
     cursor: pointer;
-    transition: opacity 0.2s;
+    transition: background-color 0.2s, opacity 0.2s;
 
     &:hover:not(:disabled) {
       opacity: 0.9;
     }
 
     &:disabled {
-      opacity: 0.5;
+      background: #8b98a5;
+      color: #ffffff;
+      opacity: 0.75;
       cursor: not-allowed;
     }
   }

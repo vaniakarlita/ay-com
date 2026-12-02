@@ -122,6 +122,19 @@
     return other ? `${other.name} (@${other.username})` : 'Direct Chat';
   }
 
+  function replyPermissionLabel(perm?: string): string {
+    switch (perm) {
+      case 'following':
+        return 'Accounts you follow can reply';
+      case 'verified':
+        return 'Verified accounts can reply';
+      case 'only_me':
+        return 'Only author can reply';
+      default:
+        return 'Everyone can reply';
+    }
+  }
+
   $effect(() => {
     liked = thread.likedByMe;
     likeCount = thread.likeCount;
@@ -131,7 +144,14 @@
   });
 
   const isOwner = $derived($currentUser?.userId === thread.userId);
-  const initial = $derived((thread.authorName || 'U').charAt(0).toUpperCase());
+  const displayName = $derived(isOwner && $currentUser?.name ? $currentUser.name : thread.authorName);
+  const displayUsername = $derived(isOwner && $currentUser?.username ? $currentUser.username : thread.authorUsername);
+  const displayAvatarUrl = $derived(
+    isOwner && $currentUser?.profilePictureUrl !== undefined
+      ? $currentUser.profilePictureUrl
+      : thread.authorAvatarUrl
+  );
+  const initial = $derived((displayName || 'U').charAt(0).toUpperCase());
   const relativeTime = $derived(formatRelativeTime(thread.createdAt));
 
   let nowMs = $state(Date.now());
@@ -311,9 +331,9 @@
   {/if}
 
   <div class="card-layout">
-    <button type="button" class="avatar-btn" onclick={goToProfile} title={thread.authorName}>
-      {#if thread.authorAvatarUrl}
-        <img src={thread.authorAvatarUrl} alt="" class="avatar" />
+    <button type="button" class="avatar-btn" onclick={goToProfile} title={displayName}>
+      {#if displayAvatarUrl}
+        <img src={displayAvatarUrl} alt="" class="avatar" />
       {:else}
         <div class="avatar fallback">{initial}</div>
       {/if}
@@ -323,12 +343,12 @@
       <header class="header">
         <div class="author-info">
           <button type="button" class="name-btn" onclick={goToProfile}>
-            <span class="name">{thread.authorName}</span>
+            <span class="name">{displayName}</span>
             {#if thread.authorIsVerified}
               <span class="verified-badge" title="Verified User">✓</span>
             {/if}
           </button>
-          <span class="handle">@{thread.authorUsername}</span>
+          <span class="handle">@{displayUsername}</span>
           <span class="dot">·</span>
           <time class="time">{relativeTime}</time>
         </div>
@@ -460,6 +480,15 @@
             <span>·</span>
             <span>{pollState.isExpired ? 'Final results' : 'Poll active'}</span>
           </div>
+        </div>
+      {/if}
+
+      {#if !thread.isAd}
+        <div class="reply-perm-meta">
+          <svg viewBox="0 0 24 24" class="svg-icon xs" aria-hidden="true">
+            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 4a6 6 0 0 1 6 6h-2a4 4 0 0 0-8 0H6a6 6 0 0 1 6-6z" />
+          </svg>
+          <span>{thread.viewPermission === 'only_me' ? 'Only you can see' : 'Everyone can see'} · {replyPermissionLabel(thread.replyPermission)}</span>
         </div>
       {/if}
 
@@ -751,6 +780,15 @@
     color: var(--text);
     margin: 0.35rem 0 0.65rem;
     word-break: break-word;
+  }
+
+  .reply-perm-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin: 0.2rem 0 0.25rem;
   }
 
   .actions {

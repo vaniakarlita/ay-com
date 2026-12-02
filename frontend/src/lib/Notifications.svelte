@@ -60,6 +60,14 @@
     }
   }
 
+  function openActorProfile(e: MouseEvent, notif: NotificationItem) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (notif.actor?.username) {
+      navigate(`/profile/${notif.actor.username}`);
+    }
+  }
+
   function handleItemClick(e: MouseEvent, notif: NotificationItem) {
     e.preventDefault();
     if (activeTab === 'mentions' || notif.type === 'follow' || notif.type === 'mention' || !notif.threadId) {
@@ -137,20 +145,26 @@
 
         <div class="content-wrap">
           <div class="actor-row">
-            <div class="avatar-ph">
-              {#if notif.actor.profilePictureUrl}
-                <img src={notif.actor.profilePictureUrl} alt="" />
-              {:else}
-                <span>{notif.actor.name ? notif.actor.name.charAt(0).toUpperCase() : '?'}</span>
-              {/if}
-            </div>
-            <span class="actor-name">
-              <strong>{notif.actor.name}</strong>
-              {#if notif.actor.isVerified}
-                <span class="verified-badge">✓</span>
-              {/if}
-              <span class="text-muted">@{notif.actor.username}</span>
-            </span>
+            <button
+              type="button"
+              class="actor-link"
+              onclick={(e) => openActorProfile(e, notif)}
+            >
+              <div class="avatar-ph">
+                {#if notif.actor.profilePictureUrl}
+                  <img src={notif.actor.profilePictureUrl} alt="" />
+                {:else}
+                  <span>{notif.actor.name ? notif.actor.name.charAt(0).toUpperCase() : '?'}</span>
+                {/if}
+              </div>
+              <span class="actor-name">
+                <strong>{notif.actor.name}</strong>
+                {#if notif.actor.isVerified}
+                  <span class="verified-badge">✓</span>
+                {/if}
+                <span class="text-muted">@{notif.actor.username}</span>
+              </span>
+            </button>
             <span class="dot">·</span>
             <span class="time text-muted">{formatTime(notif.createdAt)}</span>
           </div>
@@ -318,6 +332,24 @@
     gap: 0.4rem;
     margin-bottom: 0.35rem;
     font-size: 0.9rem;
+  }
+
+  .actor-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: none;
+    border: none;
+    padding: 0;
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+
+    &:hover .actor-name strong {
+      text-decoration: underline;
+    }
   }
 
   .avatar-ph {

@@ -17,15 +17,23 @@
   let sentinelElement = $state<HTMLDivElement | null>(null);
 
   async function loadFeed(reset = false) {
-    if (loading) return;
-    if (!reset && !hasMore) return;
+    if (!reset && (loading || !hasMore)) return;
+
+    const requestedTab = tab;
+    if (reset) {
+      threads = [];
+      cursor = '';
+      hasMore = true;
+      initialLoaded = false;
+    }
 
     loading = true;
     errorMsg = '';
     const currentCursor = reset ? '' : cursor;
 
     try {
-      const res = await threadApi.feed(currentCursor, 15, tab);
+      const res = await threadApi.feed(currentCursor, 15, requestedTab);
+      if (tab !== requestedTab) return;
       if (reset) {
         threads = res.threads ?? [];
       } else {
@@ -36,11 +44,14 @@
       cursor = res.nextCursor;
       hasMore = res.hasMore;
     } catch (err: any) {
+      if (tab !== requestedTab) return;
       errorMsg = err.message || 'Failed to load feed';
       hasMore = false;
     } finally {
-      loading = false;
-      initialLoaded = true;
+      if (tab === requestedTab) {
+        loading = false;
+        initialLoaded = true;
+      }
     }
   }
 
@@ -128,31 +139,29 @@
       </div>
     {/if}
 
-    {#if tab === 'following'}
-      <div class="empty-state">
-        <p class="title">No posts yet</p>
-        <p class="subtitle">When accounts you follow post threads, they'll show up here.</p>
+    {#if threads.length > 0}
+      <div class="threads-list">
+        {#each threads as thread, idx (thread.isAd ? `ad-${idx}-${thread.id}` : thread.id)}
+          <ThreadCard {thread} onDelete={handleThreadDeleted} />
+        {/each}
       </div>
-    {:else}
-      {#if threads.length > 0}
-        <div class="threads-list">
-          {#each threads as thread (thread.id)}
-            <ThreadCard {thread} onDelete={handleThreadDeleted} />
-          {/each}
-        </div>
-      {:else if initialLoaded && !loading && !errorMsg}
-        <div class="empty-state">
+    {:else if initialLoaded && !loading && !errorMsg}
+      <div class="empty-state">
+        {#if tab === 'following'}
+          <p class="title">No posts yet</p>
+          <p class="subtitle">When accounts you follow post threads, they'll show up here.</p>
+        {:else}
           <p class="title">Welcome to AY.com!</p>
           <p class="subtitle">There are no threads yet. Be the first to share something above!</p>
-        </div>
-      {/if}
-
-      {#if loading}
-        <ThreadSkeleton count={initialLoaded ? 2 : 5} />
-      {/if}
-
-      <div bind:this={sentinelElement} class="sentinel"></div>
+        {/if}
+      </div>
     {/if}
+
+    {#if loading}
+      <ThreadSkeleton count={initialLoaded ? 2 : 5} />
+    {/if}
+
+    <div bind:this={sentinelElement} class="sentinel"></div>
   </div>
 </section>
 
