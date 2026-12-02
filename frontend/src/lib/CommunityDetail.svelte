@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { communityApi, threadApi, type CommunityItem, type CommunityMember } from './api';
+  import { communityApi, threadApi, uploadChatMedia, type CommunityItem, type CommunityMember } from './api';
   import { currentUser } from './user';
   import ThreadCard from './components/ThreadCard.svelte';
   import { navigate } from './router';
@@ -18,6 +18,10 @@
   let hasMoreThreads = $state(false);
 
   let newThreadContent = $state('');
+  let postMedia = $state<{ url: string; mediaType: string }[]>([]);
+  let uploadingMedia = $state(false);
+  let mediaError = $state('');
+  let mediaInput: HTMLInputElement | undefined = $state();
   let postingThread = $state(false);
 
   let showMembersModal = $state(false);
@@ -28,6 +32,7 @@
   let membersTotal = $state(0);
   let membersHasMore = $state(false);
   let loadingMembers = $state(false);
+  let pendingCount = $state(0);
 
   let actionLoading = $state(false);
 
@@ -35,12 +40,24 @@
     loadCommunity();
   });
 
+  async function loadPendingCount() {
+    try {
+      const res = await communityApi.listMembers(communityId, { roleFilter: 'pending', page: 1, limit: 25 });
+      pendingCount = res.total || 0;
+    } catch {
+      pendingCount = 0;
+    }
+  }
+
   async function loadCommunity() {
     loading = true;
     errorMsg = '';
     try {
       const res = await communityApi.get(communityId);
       community = res.community;
+      if (res.community.my_role === 'owner' || res.community.my_role === 'moderator') {
+        loadPendingCount();
+      }
       loadThreads();
     } catch (err: any) {
       errorMsg = err.message || 'Failed to load community';
@@ -76,16 +93,43 @@
     loadThreads(true);
   }
 
+  async function handleMediaSelect(e: Event) {
+    const input = e.target as HTMLInputElement;
+    if (!input.files || input.files.length === 0) return;
+    mediaError = '';
+    const remaining = 4 - postMedia.length;
+    const files = Array.from(input.files).slice(0, remaining);
+    uploadingMedia = true;
+    try {
+      for (const file of files) {
+        const uploaded = await uploadChatMedia(file);
+        postMedia = [...postMedia, uploaded];
+      }
+    } catch (err: any) {
+      mediaError = err.message || 'Failed to upload media';
+    } finally {
+      uploadingMedia = false;
+      input.value = '';
+    }
+  }
+
+  function removeMedia(idx: number) {
+    postMedia = postMedia.filter((_, i) => i !== idx);
+  }
+
   async function handlePostThread(e: Event) {
     e.preventDefault();
-    if (!newThreadContent.trim()) return;
+    if (!newThreadContent.trim() && postMedia.length === 0) return;
     postingThread = true;
+    mediaError = '';
     try {
       await threadApi.create({
         content: newThreadContent.trim(),
         communityId,
+        media: postMedia,
       });
       newThreadContent = '';
+      postMedia = [];
       loadThreads(true);
     } catch (err: any) {
       alert(err.message || 'Failed to post in community');
@@ -107,10 +151,10 @@
     }
   }
 
-  function openMembersModal() {
+  function openMembersModal(initialTab: 'members' | 'moderators' | 'pending' = 'members') {
     showMembersModal = true;
     membersPage = 1;
-    memberTab = 'members';
+    memberTab = initialTab;
     loadMembers();
   }
 
@@ -137,6 +181,7 @@
     try {
       await communityApi.reviewJoin(communityId, userId, action);
       loadMembers();
+      loadPendingCount();
       loadCommunity();
     } catch (err: any) {
       alert(err.message || 'Review join request failed');
@@ -174,6 +219,14 @@
           {/if}
 
           <div class="header-actions">
+            {#if isModerator}
+              <button class="btn btn-outline btn-requests" type="button" onclick={() => openMembersModal('pending')}>
+                Join Requests
+                {#if pendingCount > 0}
+                  <span class="req-badge">{pendingCount}</span>
+                {/if}
+              </button>
+            {/if}
             {#if community.my_role}
               <span class="role-badge role-{community.my_role}">{community.my_role}</span>
             {:else if community.my_status === 'pending'}
@@ -188,7 +241,7 @@
 
         <div class="info-row">
           <h1>{community.name}</h1>
-          <button class="members-btn" onclick={openMembersModal}>
+          <button class="members-btn" onclick={() => openMembersModal('members')}>
             <strong>{community.member_count}</strong> {community.member_count === 1 ? 'member' : 'members'}
           </button>
           <p class="desc">{community.description}</p>
@@ -229,8 +282,50 @@
             bind:value={newThreadContent}
             rows="2"
           ></textarea>
+          {#if mediaError}
+            <p class="media-err">{mediaError}</p>
+          {/if}
+          {#if postMedia.length > 0}
+            <div class="media-preview-grid">
+              {#each postMedia as m, idx (m.url)}
+                <div class="media-preview-item">
+                  {#if m.mediaType === 'video'}
+                    <video src={m.url} controls class="media-thumb"></video>
+                  {:else}
+                    <img src={m.url} alt="" class="media-thumb" />
+                  {/if}
+                  <button type="button" class="btn-remove-media" onclick={() => removeMedia(idx)} aria-label="Remove media">✕</button>
+                </div>
+              {/each}
+            </div>
+          {/if}
           <div class="post-actions">
-            <button class="btn btn-sm btn-primary" type="submit" disabled={postingThread || !newThreadContent.trim()}>
+            <div class="post-tools">
+              <button
+                type="button"
+                class="btn-media-icon"
+                onclick={() => mediaInput?.click()}
+                disabled={uploadingMedia || postMedia.length >= 4}
+                title="Add photo/media"
+                aria-label="Add photo or media"
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <polyline points="21 15 16 10 5 21" />
+                </svg>
+                <span>{uploadingMedia ? 'Uploading...' : `Media (${postMedia.length}/4)`}</span>
+              </button>
+              <input
+                type="file"
+                accept="image/*,video/*"
+                multiple
+                bind:this={mediaInput}
+                onchange={handleMediaSelect}
+                class="hidden-file-input"
+              />
+            </div>
+            <button class="btn btn-sm btn-primary" type="submit" disabled={postingThread || uploadingMedia || (!newThreadContent.trim() && postMedia.length === 0)}>
               {postingThread ? 'Posting...' : 'Post'}
             </button>
           </div>
@@ -294,7 +389,7 @@
                 <div class="member-actions">
                   {#if memberTab === 'pending'}
                     <button class="btn btn-sm btn-primary" onclick={() => handleReviewJoin(m.userId, 'approve')}>Approve</button>
-                    <button class="btn btn-sm btn-outline" onclick={() => handleReviewJoin(m.userId, 'reject')}>Reject</button>
+                    <button class="btn btn-sm btn-danger" onclick={() => handleReviewJoin(m.userId, 'reject')}>Reject</button>
                   {:else}
                     <span class="role-tag role-{m.role}">{m.role}</span>
                     {#if isOwner && m.role !== 'owner'}
@@ -446,8 +541,77 @@
   }
   .post-actions {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
+    align-items: center;
     margin-top: 8px;
+  }
+  .post-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-media-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--primary);
+    padding: 5px 12px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-media-icon:hover:not(:disabled) {
+    background: rgba(29, 155, 240, 0.1);
+  }
+  .btn-media-icon:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .hidden-file-input {
+    display: none;
+  }
+  .media-err {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: #f4212e;
+  }
+  .media-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .media-preview-item {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    aspect-ratio: 16 / 10;
+  }
+  .media-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .btn-remove-media {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .about-card {
     padding: 20px;
@@ -478,7 +642,8 @@
     z-index: 9999;
   }
   .modal-content {
-    background: var(--bg-card, #16181c);
+    background: var(--bg);
+    color: var(--text);
     border: 1px solid var(--border);
     border-radius: 16px;
     width: 90%;
@@ -487,6 +652,7 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
   }
   .modal-header {
     padding: 16px 20px;
@@ -497,13 +663,17 @@
   }
   .modal-header h3 {
     margin: 0;
+    color: var(--text);
   }
   .btn-close {
     background: none;
     border: none;
-    color: inherit;
+    color: var(--text-muted);
     font-size: 16px;
     cursor: pointer;
+  }
+  .btn-close:hover {
+    color: var(--text);
   }
   .modal-tabs {
     display: flex;
@@ -516,12 +686,12 @@
     padding: 10px;
     font-size: 13px;
     font-weight: 600;
-    color: var(--text-muted, #71767b);
+    color: var(--text-muted);
     cursor: pointer;
     border-bottom: 2px solid transparent;
   }
   .m-tab.active {
-    color: #fff;
+    color: var(--text);
     border-bottom-color: var(--primary);
   }
   .members-list-scroll {
@@ -534,7 +704,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 10px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid var(--border);
   }
   .member-user-info {
     display: flex;
@@ -614,6 +784,27 @@
     align-items: center;
     gap: 6px;
   }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-requests {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  .req-badge {
+    background: #f4212e;
+    color: #fff;
+    border-radius: 9999px;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
   .btn {
     padding: 8px 16px;
     border-radius: 9999px;
@@ -629,7 +820,18 @@
   .btn-outline {
     background: transparent;
     border: 1px solid var(--border);
-    color: inherit;
+    color: var(--text);
+  }
+  .btn-outline:hover:not(:disabled) {
+    background: rgba(113, 118, 123, 0.12);
+  }
+  .btn-danger {
+    background: transparent;
+    border: 1px solid #f4212e;
+    color: #f4212e;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(244, 33, 46, 0.1);
   }
   .btn-sm {
     padding: 4px 10px;
@@ -643,8 +845,8 @@
     text-transform: capitalize;
   }
   .status-badge {
-    background: #333;
-    color: #aaa;
+    background: rgba(113, 118, 123, 0.15);
+    color: var(--text-muted);
   }
   .loading, .empty-threads, .empty-members {
     text-align: center;
