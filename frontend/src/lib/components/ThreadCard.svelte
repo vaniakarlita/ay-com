@@ -182,7 +182,7 @@
 
   function goToProfile(e: MouseEvent) {
     e.stopPropagation();
-    navigate(`/profile?u=${encodeURIComponent(thread.authorUsername)}`);
+    navigate(`/profile/${encodeURIComponent(displayUsername)}`);
   }
 
   async function toggleLike(e: MouseEvent) {

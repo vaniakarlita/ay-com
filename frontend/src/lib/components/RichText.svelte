@@ -60,7 +60,7 @@
   function onMentionClick(e: MouseEvent, username: string) {
     e.stopPropagation();
     e.preventDefault();
-    navigate(`/profile?u=${encodeURIComponent(username)}`);
+    navigate(`/profile/${encodeURIComponent(username)}`);
   }
 
   function onHashtagClick(e: MouseEvent, tag: string) {
