@@ -43,7 +43,13 @@
         client_id: CLIENT_ID,
         callback: (res: { credential: string }) => onCredential(res.credential),
       });
-      id.renderButton(host, { theme: 'outline', size: 'large', text, width: 320 });
+      id.renderButton(host, {
+        theme: 'outline',
+        shape: 'pill',
+        size: 'large',
+        text,
+        width: 320,
+      });
     } catch {
       failed = true;
     }
@@ -58,6 +64,6 @@
 </div>
 
 <style lang="scss">
-  .google { display: flex; justify-content: center; }
+  .google { display: flex; justify-content: center; margin: 1.5rem 0 0.25rem; }
   .error { margin: 0; font-size: 0.8rem; color: #f4212e; }
 </style>

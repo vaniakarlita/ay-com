@@ -136,7 +136,7 @@
       {#if serverError}
         <p class="alert" role="alert">{serverError}</p>
       {/if}
-      <GoogleButton onCredential={handleGoogle} text="signup_with" />
+      <GoogleButton onCredential={handleGoogle} text="continue_with" />
       <p class="divider"><span>or fill in the form</span></p>
       <form onsubmit={handleSubmit} novalidate>
         <div class="field">
