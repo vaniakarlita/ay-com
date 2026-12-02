@@ -134,6 +134,10 @@ func (s *PremiumService) validateFacePhotoURL(raw string) error {
 	if raw == "" {
 		return errors.New("face_photo_url is required")
 	}
+	if strings.HasPrefix(raw, "/api/uploads/files/") ||
+		((strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "https://")) && strings.Contains(raw, "/api/uploads/files/")) {
+		return nil
+	}
 	if s.supabaseBase != "" && s.supabaseBkt != "" {
 		pubPrefix := s.supabaseBase + "/storage/v1/object/public/" + s.supabaseBkt + "/"
 		signPrefix := s.supabaseBase + "/storage/v1/object/sign/" + s.supabaseBkt + "/"
