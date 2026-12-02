@@ -316,7 +316,7 @@ func (r *UserRepository) FindProfilesByIDs(ctx context.Context, ids []string) ([
 		return nil, nil
 	}
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, name, username, profile_picture_url, banner_url, bio, is_private, created_at
+		SELECT id, name, username, profile_picture_url, banner_url, bio, is_private, is_verified, created_at
 		FROM users WHERE id = ANY($1)`, ids,
 	)
 	if err != nil {
