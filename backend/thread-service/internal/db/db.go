@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS threads (
     author_is_verified BOOLEAN NOT NULL DEFAULT false,
     content TEXT NOT NULL,
     reply_permission VARCHAR(50) NOT NULL DEFAULT 'everyone',
+    view_permission VARCHAR(50) NOT NULL DEFAULT 'everyone',
     community_id VARCHAR(100) NOT NULL DEFAULT '',
     community_name VARCHAR(255) NOT NULL DEFAULT '',
     is_ad BOOLEAN NOT NULL DEFAULT false,
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS threads (
 
 ALTER TABLE threads ADD COLUMN IF NOT EXISTS parent_id UUID REFERENCES threads(id) ON DELETE CASCADE;
 ALTER TABLE threads ADD COLUMN IF NOT EXISTS pinned_at TIMESTAMPTZ;
+ALTER TABLE threads ADD COLUMN IF NOT EXISTS view_permission VARCHAR(50) NOT NULL DEFAULT 'everyone';
 
 CREATE INDEX IF NOT EXISTS idx_threads_created_at ON threads(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_threads_user_id ON threads(user_id);
@@ -140,6 +142,21 @@ INSERT INTO categories (name) VALUES
     ('News'),
     ('Art & Design')
 ON CONFLICT (name) DO NOTHING;
+
+INSERT INTO threads (
+    id, user_id, author_name, author_username, author_avatar_url, author_is_verified,
+    content, reply_permission, is_ad
+) VALUES (
+    'a0000000-0000-0000-0000-000000000001',
+    'a0000000-0000-0000-0000-000000000001',
+    'AY.com',
+    'aycom',
+    '',
+    true,
+    'Upgrade to AY.com Premium to get a blue checkmark and stand out in the conversation! #AYPremium',
+    'everyone',
+    true
+) ON CONFLICT (id) DO NOTHING;
 `
 
 func Connect(ctx context.Context, url string) (*pgxpool.Pool, error) {

@@ -27,8 +27,10 @@ func (r *pgThreadRepo) ListCommunityThreads(ctx context.Context, communityID, so
 		viewerPlaceholder = fmt.Sprintf("$%d::uuid", argIdx)
 		args = append(args, viewerUserID)
 		argIdx++
+		whereClauses = append(whereClauses, fmt.Sprintf("(t.view_permission != 'only_me' OR t.user_id = %s)", viewerPlaceholder))
 	} else {
 		viewerPlaceholder = "''"
+		whereClauses = append(whereClauses, "t.view_permission != 'only_me'")
 	}
 
 	orderClause := "ORDER BY t.created_at DESC"
@@ -45,7 +47,7 @@ func (r *pgThreadRepo) ListCommunityThreads(ctx context.Context, communityID, so
 	baseQuery := fmt.Sprintf(`
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			t.parent_id, t.pinned_at,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
@@ -76,7 +78,7 @@ func (r *pgThreadRepo) ListCommunityThreads(ctx context.Context, communityID, so
 		var parentUUID *string
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-			&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+			&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 			&parentUUID, &t.PinnedAt,
 			&t.Categories, &t.LikeCount, &t.ReplyCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 		); err != nil {

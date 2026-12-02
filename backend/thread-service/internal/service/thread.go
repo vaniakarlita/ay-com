@@ -67,6 +67,11 @@ func (s *ThreadService) CreateThread(ctx context.Context, req *threadpb.CreateTh
 		replyPerm = "everyone"
 	}
 
+	viewPerm := req.ViewPermission
+	if viewPerm != "only_me" {
+		viewPerm = "everyone"
+	}
+
 	var scheduledAt *time.Time
 	if req.ScheduledAt != "" {
 		if t, err := time.Parse(time.RFC3339, req.ScheduledAt); err == nil {
@@ -136,6 +141,7 @@ func (s *ThreadService) CreateThread(ctx context.Context, req *threadpb.CreateTh
 		AuthorIsVerified: req.AuthorIsVerified,
 		Content:          req.Content,
 		ReplyPermission:  replyPerm,
+		ViewPermission:   viewPerm,
 		CommunityID:      req.CommunityId,
 		IsAd:             req.IsAd,
 		ScheduledAt:      scheduledAt,
@@ -1066,6 +1072,7 @@ func toProtoThread(m *repository.ThreadModel) *threadpb.Thread {
 		AuthorIsVerified: m.AuthorIsVerified,
 		Content:          m.Content,
 		ReplyPermission:  m.ReplyPermission,
+		ViewPermission:   m.ViewPermission,
 		Categories:       m.Categories,
 		CommunityId:      m.CommunityID,
 		CommunityName:    m.CommunityName,

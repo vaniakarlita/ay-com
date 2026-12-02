@@ -19,6 +19,7 @@ type ThreadModel struct {
 	AuthorIsVerified bool
 	Content          string
 	ReplyPermission  string
+	ViewPermission   string
 	CommunityID      string
 	CommunityName    string
 	IsAd             bool
@@ -127,8 +128,8 @@ func (r *pgThreadRepo) Create(ctx context.Context, t *ThreadModel, hashtags []st
 	query := `
 		INSERT INTO threads (
 			user_id, author_name, author_username, author_avatar_url, author_is_verified,
-			content, reply_permission, community_id, community_name, is_ad, scheduled_at, parent_id
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			content, reply_permission, view_permission, community_id, community_name, is_ad, scheduled_at, parent_id
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		RETURNING id, created_at
 	`
 
@@ -144,7 +145,7 @@ func (r *pgThreadRepo) Create(ctx context.Context, t *ThreadModel, hashtags []st
 
 	err = tx.QueryRow(ctx, query,
 		t.UserID, t.AuthorName, t.AuthorUsername, t.AuthorAvatarURL, t.AuthorIsVerified,
-		t.Content, t.ReplyPermission, t.CommunityID, t.CommunityName, t.IsAd, scheduled, parentUUID,
+		t.Content, t.ReplyPermission, t.ViewPermission, t.CommunityID, t.CommunityName, t.IsAd, scheduled, parentUUID,
 	).Scan(&t.ID, &t.CreatedAt)
 	if err != nil {
 		return fmt.Errorf("insert thread: %w", err)
@@ -256,7 +257,7 @@ func (r *pgThreadRepo) GetByID(ctx context.Context, id, viewerUserID string) (*T
 	query := `
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			t.parent_id,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
@@ -269,13 +270,14 @@ func (r *pgThreadRepo) GetByID(ctx context.Context, id, viewerUserID string) (*T
 		FROM threads t
 		LEFT JOIN thread_categories tc ON tc.thread_id = t.id
 		WHERE t.id = $1
+		  AND (t.view_permission != 'only_me' OR ($2 != '' AND t.user_id = $2::uuid))
 		GROUP BY t.id
 	`
 	t := &ThreadModel{}
 	var parentUUID *string
 	err := r.pool.QueryRow(ctx, query, id, viewerUserID).Scan(
 		&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-		&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+		&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 		&parentUUID,
 		&t.Categories, &t.LikeCount, &t.ReplyCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 	)
@@ -314,7 +316,7 @@ func (r *pgThreadRepo) ListForYou(ctx context.Context, viewerUserID string, limi
 	baseQuery := `
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
 			(SELECT COUNT(*)::int FROM reposts WHERE thread_id = t.id) as repost_count,
@@ -324,7 +326,9 @@ func (r *pgThreadRepo) ListForYou(ctx context.Context, viewerUserID string, limi
 			CASE WHEN $1 = '' THEN false ELSE EXISTS (SELECT 1 FROM bookmarks WHERE thread_id = t.id AND user_id = $1::uuid) END as bookmarked_by_me
 		FROM threads t
 		LEFT JOIN thread_categories tc ON tc.thread_id = t.id
-		WHERE (t.scheduled_at IS NULL OR t.scheduled_at <= NOW() OR ($1 != '' AND t.user_id = $1::uuid))
+		WHERE t.is_ad = false
+		  AND (t.scheduled_at IS NULL OR t.scheduled_at <= NOW() OR ($1 != '' AND t.user_id = $1::uuid))
+		  AND (t.view_permission != 'only_me' OR ($1 != '' AND t.user_id = $1::uuid))
 	`
 
 	if cursor.IsZero() {
@@ -354,7 +358,7 @@ func (r *pgThreadRepo) ListForYou(ctx context.Context, viewerUserID string, limi
 		t := &ThreadModel{}
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-			&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+			&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 			&t.Categories, &t.LikeCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 		); err != nil {
 			return nil, fmt.Errorf("scan thread: %w", err)
@@ -365,7 +369,7 @@ func (r *pgThreadRepo) ListForYou(ctx context.Context, viewerUserID string, limi
 	adQuery := `
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
 			(SELECT COUNT(*)::int FROM reposts WHERE thread_id = t.id) as repost_count,
@@ -384,7 +388,7 @@ func (r *pgThreadRepo) ListForYou(ctx context.Context, viewerUserID string, limi
 	ad := &ThreadModel{}
 	if err := adRow.Scan(
 		&ad.ID, &ad.UserID, &ad.AuthorName, &ad.AuthorUsername, &ad.AuthorAvatarURL, &ad.AuthorIsVerified,
-		&ad.Content, &ad.ReplyPermission, &ad.CommunityID, &ad.CommunityName, &ad.IsAd, &ad.ScheduledAt, &ad.CreatedAt,
+		&ad.Content, &ad.ReplyPermission, &ad.ViewPermission, &ad.CommunityID, &ad.CommunityName, &ad.IsAd, &ad.ScheduledAt, &ad.CreatedAt,
 		&ad.Categories, &ad.LikeCount, &ad.RepostCount, &ad.BookmarkCount, &ad.LikedByMe, &ad.RepostedByMe, &ad.BookmarkedByMe,
 	); err == nil && ad.ID != "" {
 		var combined []*ThreadModel
@@ -418,7 +422,7 @@ func (r *pgThreadRepo) ListFollowing(ctx context.Context, viewerUserID string, a
 	baseQuery := `
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
 			(SELECT COUNT(*)::int FROM reposts WHERE thread_id = t.id) as repost_count,
@@ -430,6 +434,7 @@ func (r *pgThreadRepo) ListFollowing(ctx context.Context, viewerUserID string, a
 		LEFT JOIN thread_categories tc ON tc.thread_id = t.id
 		WHERE t.user_id = ANY($2::uuid[])
 		  AND (t.scheduled_at IS NULL OR t.scheduled_at <= NOW())
+		  AND (t.view_permission != 'only_me' OR ($1 != '' AND t.user_id = $1::uuid))
 	`
 
 	if cursor.IsZero() {
@@ -459,7 +464,7 @@ func (r *pgThreadRepo) ListFollowing(ctx context.Context, viewerUserID string, a
 		t := &ThreadModel{}
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-			&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+			&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 			&t.Categories, &t.LikeCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 		); err != nil {
 			return nil, fmt.Errorf("scan thread: %w", err)
@@ -611,7 +616,7 @@ func (r *pgThreadRepo) ListBookmarks(ctx context.Context, userID, query string, 
 	baseQuery := `
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, b.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, b.created_at,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
 			(SELECT COUNT(*)::int FROM reposts WHERE thread_id = t.id) as repost_count,
@@ -623,6 +628,7 @@ func (r *pgThreadRepo) ListBookmarks(ctx context.Context, userID, query string, 
 		JOIN threads t ON t.id = b.thread_id
 		LEFT JOIN thread_categories tc ON tc.thread_id = t.id
 		WHERE b.user_id = $1::uuid
+		  AND (t.view_permission != 'only_me' OR t.user_id = $1::uuid)
 	`
 
 	if searchPattern != "" {
@@ -672,7 +678,7 @@ func (r *pgThreadRepo) ListBookmarks(ctx context.Context, userID, query string, 
 		t := &ThreadModel{}
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-			&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+			&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 			&t.Categories, &t.LikeCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 		); err != nil {
 			return nil, fmt.Errorf("scan bookmark: %w", err)
@@ -698,7 +704,7 @@ func (r *pgThreadRepo) ListReplies(ctx context.Context, parentID, viewerUserID s
 	baseQuery := `
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			t.parent_id,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
@@ -712,6 +718,7 @@ func (r *pgThreadRepo) ListReplies(ctx context.Context, parentID, viewerUserID s
 		LEFT JOIN thread_categories tc ON tc.thread_id = t.id
 		WHERE t.parent_id = $1::uuid
 		  AND (t.scheduled_at IS NULL OR t.scheduled_at <= NOW())
+		  AND (t.view_permission != 'only_me' OR ($2 != '' AND t.user_id = $2::uuid))
 	`
 
 	if cursor.IsZero() {
@@ -742,7 +749,7 @@ func (r *pgThreadRepo) ListReplies(ctx context.Context, parentID, viewerUserID s
 		var parentUUID *string
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-			&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+			&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 			&parentUUID,
 			&t.Categories, &t.LikeCount, &t.ReplyCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 		); err != nil {
@@ -767,7 +774,7 @@ func (r *pgThreadRepo) ListUserThreads(ctx context.Context, authorUserID, viewer
 	baseQuery := `
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			t.parent_id, t.pinned_at,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
@@ -782,6 +789,7 @@ func (r *pgThreadRepo) ListUserThreads(ctx context.Context, authorUserID, viewer
 		WHERE t.user_id = $1::uuid
 		  AND t.parent_id IS NULL
 		  AND (t.scheduled_at IS NULL OR t.scheduled_at <= NOW())
+		  AND (t.view_permission != 'only_me' OR ($2 != '' AND t.user_id = $2::uuid))
 	`
 
 	var threads []*ThreadModel
@@ -801,7 +809,7 @@ func (r *pgThreadRepo) ListUserThreads(ctx context.Context, authorUserID, viewer
 				var parentUUID *string
 				if err := pinnedRows.Scan(
 					&p.ID, &p.UserID, &p.AuthorName, &p.AuthorUsername, &p.AuthorAvatarURL, &p.AuthorIsVerified,
-					&p.Content, &p.ReplyPermission, &p.CommunityID, &p.CommunityName, &p.IsAd, &p.ScheduledAt, &p.CreatedAt,
+					&p.Content, &p.ReplyPermission, &p.ViewPermission, &p.CommunityID, &p.CommunityName, &p.IsAd, &p.ScheduledAt, &p.CreatedAt,
 					&parentUUID, &p.PinnedAt,
 					&p.Categories, &p.LikeCount, &p.ReplyCount, &p.RepostCount, &p.BookmarkCount, &p.LikedByMe, &p.RepostedByMe, &p.BookmarkedByMe,
 				); err == nil {
@@ -828,7 +836,7 @@ func (r *pgThreadRepo) ListUserThreads(ctx context.Context, authorUserID, viewer
 			var parentUUID *string
 			if err := rows.Scan(
 				&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-				&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+				&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 				&parentUUID, &t.PinnedAt,
 				&t.Categories, &t.LikeCount, &t.ReplyCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 			); err != nil {
@@ -861,7 +869,7 @@ func (r *pgThreadRepo) ListUserThreads(ctx context.Context, authorUserID, viewer
 		var parentUUID *string
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-			&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+			&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 			&parentUUID, &t.PinnedAt,
 			&t.Categories, &t.LikeCount, &t.ReplyCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 		); err != nil {
@@ -886,7 +894,7 @@ func (r *pgThreadRepo) ListUserReplies(ctx context.Context, authorUserID, viewer
 	baseQuery := `
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			t.parent_id, t.pinned_at,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
@@ -901,6 +909,7 @@ func (r *pgThreadRepo) ListUserReplies(ctx context.Context, authorUserID, viewer
 		WHERE t.user_id = $1::uuid
 		  AND t.parent_id IS NOT NULL
 		  AND (t.scheduled_at IS NULL OR t.scheduled_at <= NOW())
+		  AND (t.view_permission != 'only_me' OR ($2 != '' AND t.user_id = $2::uuid))
 	`
 
 	var threads []*ThreadModel
@@ -920,7 +929,7 @@ func (r *pgThreadRepo) ListUserReplies(ctx context.Context, authorUserID, viewer
 				var parentUUID *string
 				if err := pinnedRows.Scan(
 					&p.ID, &p.UserID, &p.AuthorName, &p.AuthorUsername, &p.AuthorAvatarURL, &p.AuthorIsVerified,
-					&p.Content, &p.ReplyPermission, &p.CommunityID, &p.CommunityName, &p.IsAd, &p.ScheduledAt, &p.CreatedAt,
+					&p.Content, &p.ReplyPermission, &p.ViewPermission, &p.CommunityID, &p.CommunityName, &p.IsAd, &p.ScheduledAt, &p.CreatedAt,
 					&parentUUID, &p.PinnedAt,
 					&p.Categories, &p.LikeCount, &p.ReplyCount, &p.RepostCount, &p.BookmarkCount, &p.LikedByMe, &p.RepostedByMe, &p.BookmarkedByMe,
 				); err == nil {
@@ -947,7 +956,7 @@ func (r *pgThreadRepo) ListUserReplies(ctx context.Context, authorUserID, viewer
 			var parentUUID *string
 			if err := rows.Scan(
 				&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-				&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+				&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 				&parentUUID, &t.PinnedAt,
 				&t.Categories, &t.LikeCount, &t.ReplyCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 			); err != nil {
@@ -980,7 +989,7 @@ func (r *pgThreadRepo) ListUserReplies(ctx context.Context, authorUserID, viewer
 		var parentUUID *string
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-			&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+			&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 			&parentUUID, &t.PinnedAt,
 			&t.Categories, &t.LikeCount, &t.ReplyCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 		); err != nil {
@@ -1008,7 +1017,7 @@ func (r *pgThreadRepo) ListUserLikes(ctx context.Context, targetUserID, viewerUs
 	baseQuery := `
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			t.parent_id, t.pinned_at,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
@@ -1023,6 +1032,7 @@ func (r *pgThreadRepo) ListUserLikes(ctx context.Context, targetUserID, viewerUs
 		LEFT JOIN thread_categories tc ON tc.thread_id = t.id
 		WHERE l.user_id = $1::uuid
 		  AND (t.scheduled_at IS NULL OR t.scheduled_at <= NOW())
+		  AND (t.view_permission != 'only_me' OR ($2 != '' AND t.user_id = $2::uuid))
 	`
 
 	if cursor.IsZero() {
@@ -1053,7 +1063,7 @@ func (r *pgThreadRepo) ListUserLikes(ctx context.Context, targetUserID, viewerUs
 		var parentUUID *string
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-			&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+			&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 			&parentUUID, &t.PinnedAt,
 			&t.Categories, &t.LikeCount, &t.ReplyCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 		); err != nil {
@@ -1236,6 +1246,8 @@ func (r *pgThreadRepo) SearchThreads(ctx context.Context, query, hashtag, catego
 	args = append(args, viewerUserID)
 	argIdx++
 
+	conditions = append(conditions, fmt.Sprintf("(t.view_permission != 'only_me' OR ($%d != '' AND t.user_id = $%d::uuid))", viewerArgIdx, viewerArgIdx))
+
 	orderClause := "ORDER BY t.created_at DESC"
 	if sort == "top" {
 		orderClause = "ORDER BY like_count DESC, t.created_at DESC"
@@ -1244,7 +1256,7 @@ func (r *pgThreadRepo) SearchThreads(ctx context.Context, query, hashtag, catego
 	baseQuery := fmt.Sprintf(`
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			t.parent_id, t.pinned_at,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
@@ -1284,7 +1296,7 @@ func (r *pgThreadRepo) SearchThreads(ctx context.Context, query, hashtag, catego
 		var parentUUID *string
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-			&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+			&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 			&parentUUID, &t.PinnedAt,
 			&t.Categories, &t.LikeCount, &t.ReplyCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 		); err != nil {
@@ -1401,7 +1413,7 @@ func (r *pgThreadRepo) ListUserMedia(ctx context.Context, authorUserID, viewerUs
 	query := `
 		SELECT 
 			t.id, t.user_id, t.author_name, t.author_username, t.author_avatar_url, t.author_is_verified,
-			t.content, t.reply_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
+			t.content, t.reply_permission, t.view_permission, t.community_id, t.community_name, t.is_ad, t.scheduled_at, t.created_at,
 			t.parent_id, t.pinned_at,
 			COALESCE(ARRAY_AGG(DISTINCT tc.category_name) FILTER (WHERE tc.category_name IS NOT NULL), '{}') as categories,
 			(SELECT COUNT(*)::int FROM likes WHERE thread_id = t.id) as like_count,
@@ -1416,6 +1428,7 @@ func (r *pgThreadRepo) ListUserMedia(ctx context.Context, authorUserID, viewerUs
 		WHERE t.user_id = $1
 		  AND t.parent_id IS NULL
 		  AND (t.scheduled_at IS NULL OR t.scheduled_at <= NOW())
+		  AND (t.view_permission != 'only_me' OR ($2 != '' AND t.user_id = $2::uuid))
 		  AND EXISTS (SELECT 1 FROM thread_media tm WHERE tm.thread_id = t.id)
 		  AND t.created_at < $3
 		GROUP BY t.id
@@ -1434,7 +1447,7 @@ func (r *pgThreadRepo) ListUserMedia(ctx context.Context, authorUserID, viewerUs
 		var parentUUID *string
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.AuthorName, &t.AuthorUsername, &t.AuthorAvatarURL, &t.AuthorIsVerified,
-			&t.Content, &t.ReplyPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
+			&t.Content, &t.ReplyPermission, &t.ViewPermission, &t.CommunityID, &t.CommunityName, &t.IsAd, &t.ScheduledAt, &t.CreatedAt,
 			&parentUUID, &t.PinnedAt,
 			&t.Categories, &t.LikeCount, &t.ReplyCount, &t.RepostCount, &t.BookmarkCount, &t.LikedByMe, &t.RepostedByMe, &t.BookmarkedByMe,
 		); err != nil {

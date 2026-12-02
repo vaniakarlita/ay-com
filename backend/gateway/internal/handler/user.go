@@ -220,7 +220,7 @@ func (h *UserHandler) GetFollowers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var items []map[string]any
+	items := make([]map[string]any, 0, len(relRes.Users))
 	for _, it := range relRes.Users {
 		p := profilesMap[it.UserId]
 		if p == nil {
@@ -297,7 +297,7 @@ func (h *UserHandler) GetFollowing(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var items []map[string]any
+	items := make([]map[string]any, 0, len(relRes.Users))
 	for _, it := range relRes.Users {
 		p := profilesMap[it.UserId]
 		if p == nil {
@@ -348,7 +348,7 @@ func (h *UserHandler) GetSuggestions(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var items []map[string]any
+	items := make([]map[string]any, 0, len(sugRes.Accounts))
 	for _, it := range sugRes.Accounts {
 		p := profilesMap[it.UserId]
 		name := "User"

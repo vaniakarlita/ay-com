@@ -46,6 +46,7 @@ type pollPayload struct {
 type createThreadPayload struct {
 	Content         string         `json:"content"`
 	ReplyPermission string         `json:"replyPermission"`
+	ViewPermission  string         `json:"viewPermission"`
 	Categories      []string       `json:"categories"`
 	CommunityID     string         `json:"communityId"`
 	ScheduledAt     string         `json:"scheduledAt"`
@@ -135,6 +136,7 @@ func (h *ThreadHandler) CreateThread(w http.ResponseWriter, r *http.Request) {
 		AuthorIsVerified: false,
 		Content:          body.Content,
 		ReplyPermission:  body.ReplyPermission,
+		ViewPermission:   body.ViewPermission,
 		Categories:       body.Categories,
 		CommunityId:      body.CommunityID,
 		ScheduledAt:      body.ScheduledAt,
@@ -224,7 +226,7 @@ func (h *ThreadHandler) ListFeed(w http.ResponseWriter, r *http.Request) {
 
 	var filteredThreads []*threadpb.Thread
 	for _, t := range res.Threads {
-		if visibleMap[t.UserId] {
+		if t.IsAd || visibleMap[t.UserId] {
 			filteredThreads = append(filteredThreads, t)
 		}
 	}
@@ -923,6 +925,7 @@ func ThreadToMap(t *threadpb.Thread) map[string]any {
 		"authorIsVerified": t.AuthorIsVerified,
 		"content":          t.Content,
 		"replyPermission":  t.ReplyPermission,
+		"viewPermission":   t.ViewPermission,
 		"categories":       t.Categories,
 		"communityId":      t.CommunityId,
 		"communityName":    t.CommunityName,

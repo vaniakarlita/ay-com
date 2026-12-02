@@ -39,7 +39,15 @@ func NewPublisher(url string, logger *slog.Logger) *Publisher {
 	if url == "" {
 		return &Publisher{logger: logger}
 	}
-	conn, err := amqp.Dial(url)
+	var conn *amqp.Connection
+	var err error
+	for attempt := 0; attempt < 10; attempt++ {
+		conn, err = amqp.Dial(url)
+		if err == nil {
+			break
+		}
+		time.Sleep(2 * time.Second)
+	}
 	if err != nil {
 		logger.Warn("connect to rabbitmq for notifications failed", "error", err)
 		return &Publisher{logger: logger}
