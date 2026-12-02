@@ -351,19 +351,14 @@ func (h *UserHandler) GetSuggestions(w http.ResponseWriter, r *http.Request) {
 	items := make([]map[string]any, 0, len(sugRes.Accounts))
 	for _, it := range sugRes.Accounts {
 		p := profilesMap[it.UserId]
-		name := "User"
-		uname := "user"
-		avatar := ""
-		if p != nil {
-			name = p.Name
-			uname = p.Username
-			avatar = p.ProfilePictureUrl
+		if p == nil {
+			continue
 		}
 		items = append(items, map[string]any{
 			"userId":            it.UserId,
-			"name":              name,
-			"username":          uname,
-			"profilePictureUrl": avatar,
+			"name":              p.Name,
+			"username":          p.Username,
+			"profilePictureUrl": p.ProfilePictureUrl,
 			"followerCount":     it.FollowerCount,
 			"isFollowing":       false,
 		})
