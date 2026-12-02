@@ -17,7 +17,7 @@ FROM alpine:3.20
 
 WORKDIR /app
 
-RUN adduser -D -u 1000 appuser
+RUN adduser -D -u 1000 appuser && mkdir -p /tmp/ay-uploads && chown -R appuser:appuser /tmp/ay-uploads
 USER appuser
 
 COPY --from=builder /app/gateway .

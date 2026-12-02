@@ -177,6 +177,7 @@ export type ThreadItem = {
   authorIsVerified: boolean;
   content: string;
   replyPermission: string;
+  viewPermission?: string;
   categories: string[];
   communityId: string;
   communityName: string;
@@ -212,6 +213,7 @@ export type FeedResponse = {
 export type CreateThreadPayload = {
   content: string;
   replyPermission?: string;
+  viewPermission?: string;
   categories?: string[];
   communityId?: string;
   scheduledAt?: string;
@@ -543,6 +545,10 @@ export const exploreApi = {
   },
 };
 
+function resolveUploadUrl(url: string): string {
+  return url.startsWith('/') ? `${BASE}${url}` : url;
+}
+
 export async function uploadImage(file: File, kind: 'profile' | 'banner'): Promise<string> {
   const form = new FormData();
   form.append('kind', kind);
@@ -559,7 +565,7 @@ export async function uploadImage(file: File, kind: 'profile' | 'banner'): Promi
   if (!res.ok) {
     throw new ApiError(res.status, data?.error ?? 'Image upload failed. Please try again.');
   }
-  return data.url as string;
+  return resolveUploadUrl(data.url as string);
 }
 
 export type AdminCategory = {
@@ -949,7 +955,7 @@ export async function uploadChatMedia(file: File): Promise<{ url: string; mediaT
   if (!res.ok) {
     throw new ApiError(res.status, data?.error ?? 'Media upload failed. Please try again.');
   }
-  return { url: data.url as string, mediaType: data.mediaType as string };
+  return { url: resolveUploadUrl(data.url as string), mediaType: data.mediaType as string };
 }
 
 export const messageApi = {

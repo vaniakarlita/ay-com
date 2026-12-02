@@ -374,6 +374,8 @@ services:
         required: false
     ports:
       - "8080:8080"
+    volumes:
+      - gateway_uploads:/tmp/ay-uploads
     environment:
       APP_ENV: ${APP_ENV:-development}
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -463,3 +465,4 @@ volumes:
   message_db_data:
   premium_db_data:
   ai_db_data:
+  gateway_uploads:

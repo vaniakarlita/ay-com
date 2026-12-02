@@ -7,6 +7,11 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"path"
+	"path/filepath"
+	"strings"
+
+	"github.com/vaniakarlita/ay-com/backend/gateway/internal/storage"
 )
 
 const maxUploadBytes = 2 << 20
@@ -48,6 +53,18 @@ func NewUploadHandler(store Storage, log *slog.Logger) *UploadHandler {
 func (h *UploadHandler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/uploads/image", h.Image)
 	mux.HandleFunc("POST /api/uploads/media", h.Media)
+	mux.HandleFunc("GET /api/uploads/files/{path...}", h.ServeFile)
+}
+
+func (h *UploadHandler) ServeFile(w http.ResponseWriter, r *http.Request) {
+	rawPath := r.PathValue("path")
+	clean := strings.TrimLeft(path.Clean("/"+rawPath), "/")
+	if clean == "" || strings.HasPrefix(clean, "..") {
+		http.NotFound(w, r)
+		return
+	}
+	fullPath := filepath.Join(storage.LocalUploadDir, filepath.FromSlash(clean))
+	http.ServeFile(w, r, fullPath)
 }
 
 func (h *UploadHandler) Image(w http.ResponseWriter, r *http.Request) {
