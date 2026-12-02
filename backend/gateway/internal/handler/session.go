@@ -100,6 +100,8 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 		"bannerUrl":         res.BannerUrl,
 		"bio":               res.Bio,
 		"isPrivate":         res.IsPrivate,
+		"isVerified":        res.IsVerified,
+		"isAdmin":           res.IsAdmin,
 		"createdAt":         res.CreatedAt,
 	})
 }
